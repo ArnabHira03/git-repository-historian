@@ -19,7 +19,12 @@ from git_repository_historian.models import (
 from git_repository_historian.reader._context import RepoContext
 from git_repository_historian.reader._failures import run_checked
 from git_repository_historian.reader._refs import peel_targets
-from git_repository_historian.reader.arguments import check_revision_text, is_object_id_bytes
+from git_repository_historian.reader.arguments import (
+    HEX_DIGITS,
+    check_revision_text,
+    is_object_id_bytes,
+    split_revision,
+)
 from git_repository_historian.reader.coverage import is_complete, missing_object_gap, unknown
 from git_repository_historian.reader.errors import (
     AmbiguousRevisionError,
@@ -35,6 +40,7 @@ OPERATION = "baseline"
 PREFERRED_REMOTE = "origin"
 DEFAULT_NAMES = ("refs/heads/main", "refs/heads/master")
 REMOTE_DEFAULT_NAMES = ("main", "master")
+MIN_ABBREV = 4
 REFLOG_TIME = re.compile(rb"@\{(\d+)\}$")
 
 
@@ -103,24 +109,59 @@ def resolve_revision(context: RepoContext, name: str) -> str:
     return value.decode("ascii")
 
 
-def caller_candidate(context: RepoContext, snapshot: Snapshot, name: str) -> Candidate:
+def _is_hex(text: str, minimum: int, maximum: int) -> bool:
+    return minimum <= len(text) <= maximum and HEX_DIGITS.issuperset(text)
+
+
+def _snapshot_start(snapshot: Snapshot, base: str) -> Candidate | None:
     positions = _positions(snapshot)
-    if name == "HEAD":
-        return _head_candidate(snapshot, BaselineReason.CALLER)
-    if name.startswith("refs/"):
-        if name in positions:
-            return _position_candidate(positions[name], BaselineReason.CALLER)
+    if base.startswith("refs/"):
+        position = positions.get(base)
+        return None if position is None else _position_candidate(position, BaselineReason.CALLER)
+    matches = [positions[n] for n in dwim_names(base) if n in positions]
+    if len(matches) > 1:
+        found = ", ".join(m.name for m in matches)
+        raise AmbiguousRevisionError(
+            f"name '{base}' matches several references ({found}); use a full name",
+            operation=OPERATION,
+        )
+    if matches:
+        return _position_candidate(matches[0], BaselineReason.CALLER)
+    return None
+
+
+def _expand_abbreviation(context: RepoContext, prefix: str) -> str:
+    commit = resolve_revision(context, prefix)
+    if not commit.startswith(prefix):
+        raise RequestError(
+            f"'{prefix}' is not an abbreviated commit ID in this clone", operation=OPERATION
+        )
+    return commit
+
+
+def caller_candidate(context: RepoContext, snapshot: Snapshot, name: str) -> Candidate:
+    base, steps = split_revision(name)
+    hex_length = context.object_format.hex_length
+    start: Candidate | None = None
+    object_id: str | None = None
+    if base == "HEAD":
+        start = _head_candidate(snapshot, BaselineReason.CALLER)
+    elif _is_hex(base, hex_length, hex_length):
+        object_id = base
     else:
-        matches = [positions[n] for n in dwim_names(name) if n in positions]
-        if len(matches) > 1:
-            found = ", ".join(m.name for m in matches)
-            raise AmbiguousRevisionError(
-                f"name '{name}' matches several references ({found}); use a full name",
-                operation=OPERATION,
-            )
-        if matches:
-            return _position_candidate(matches[0], BaselineReason.CALLER)
-    commit = resolve_revision(context, name)
+        start = _snapshot_start(snapshot, base)
+        if start is None:
+            if not base.startswith("refs/") and _is_hex(base, MIN_ABBREV, hex_length):
+                object_id = _expand_abbreviation(context, base)
+            else:
+                raise RequestError(f"name '{base}' is not in the snapshot", operation=OPERATION)
+    if start is not None and not steps:
+        return start
+    if start is not None:
+        if start.target is None:
+            raise RequestError(f"name '{base}' has no target in the snapshot", operation=OPERATION)
+        object_id = start.target
+    commit = resolve_revision(context, f"{object_id}{steps}")
     return Candidate(None, None, commit, BaselineReason.CALLER)
 
 

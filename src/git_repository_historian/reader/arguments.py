@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 
 from git_repository_historian.models import ObjectFormat
 from git_repository_historian.reader.errors import RequestError
@@ -12,6 +13,7 @@ MAX_REVISION_LENGTH = 4096
 MAX_PATH_LENGTH = 65536
 MAX_LINE_NUMBER = 1_000_000_000
 REF_FORBIDDEN = frozenset(" ~^:?*[\\")
+REVISION_STEPS = re.compile(r"(?:~[0-9]{0,6}|\^[0-9]{0,6}|\^\{commit\}|\^\{\})*")
 
 
 def _has_control(text: str) -> bool:
@@ -59,7 +61,22 @@ def check_revision_text(value: str) -> str:
         raise RequestError("revision contains a text search")
     if ".." in value:
         raise RequestError("revision is a range")
+    if "@{" in value:
+        raise RequestError("revision contains a reflog or upstream expression")
     return value
+
+
+def split_revision(value: str) -> tuple[str, str]:
+    text = check_revision_text(value)
+    index = next((i for i, char in enumerate(text) if char in "~^"), len(text))
+    base, steps = text[:index], text[index:]
+    if not base:
+        raise RequestError("revision has no starting name")
+    if base == "@":
+        base = "HEAD"
+    if REVISION_STEPS.fullmatch(steps) is None:
+        raise RequestError("revision contains unsupported steps")
+    return base, steps
 
 
 def check_ref_name(value: str) -> str:

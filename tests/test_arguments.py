@@ -13,6 +13,7 @@ from git_repository_historian.reader.arguments import (
     check_ref_name,
     check_repo_path,
     check_revision_text,
+    split_revision,
 )
 from git_repository_historian.reader.errors import RequestError
 
@@ -57,7 +58,7 @@ def test_object_id_refuses_non_string() -> None:
 
 @pytest.mark.parametrize(
     "value",
-    ["HEAD", "main", "refs/heads/main", "refs/heads/--all", "v1.0", "HEAD~2", "HEAD@{1}", "a^2"],
+    ["HEAD", "main", "refs/heads/main", "refs/heads/--all", "v1.0", "HEAD~2", "a^2"],
 )
 def test_revision_text_accepts_names(value: str) -> None:
     assert check_revision_text(value) == value
@@ -85,11 +86,73 @@ def test_revision_text_accepts_names(value: str) -> None:
         "a\tb",
         "a\x7fb",
         "x" * 5000,
+        "HEAD@{1}",
+        "main@{2}",
+        "@{upstream}",
+        "@{-1}",
+        "main@{yesterday}",
     ],
 )
 def test_revision_text_refuses_injection(value: str) -> None:
     with pytest.raises(RequestError):
         check_revision_text(value)
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("HEAD", ("HEAD", "")),
+        ("main", ("main", "")),
+        ("refs/heads/main", ("refs/heads/main", "")),
+        ("v1.0", ("v1.0", "")),
+        ("HEAD~2", ("HEAD", "~2")),
+        ("a^2", ("a", "^2")),
+        ("main~1^2~3", ("main", "~1^2~3")),
+        ("main~^", ("main", "~^")),
+        ("@", ("HEAD", "")),
+        ("@~1", ("HEAD", "~1")),
+        ("x^{commit}", ("x", "^{commit}")),
+        ("x^{}", ("x", "^{}")),
+        (SHA1 + "~1", (SHA1, "~1")),
+        ("main~123456", ("main", "~123456")),
+    ],
+)
+def test_split_revision(value: str, expected: tuple[str, str]) -> None:
+    assert split_revision(value) == expected
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "~1",
+        "^1",
+        "main^@",
+        "main^!",
+        "main^-",
+        "main^-1",
+        "main^{tree}",
+        "main^{blob}",
+        "main~x",
+        "main~1234567",
+        "main~1x",
+        "",
+        "--all",
+        "^HEAD",
+        "HEAD:path",
+        "a^{/x}",
+        "main..dev",
+        "a\nb",
+        "HEAD@{1}",
+        "main@{2}",
+        "@{upstream}",
+        "@{-1}",
+        "main@{yesterday}",
+        "x" * 5000,
+    ],
+)
+def test_split_revision_refuses(value: str) -> None:
+    with pytest.raises(RequestError):
+        split_revision(value)
 
 
 @pytest.mark.parametrize("value", ["HEAD", "refs/heads/main", "refs/remotes/origin/HEAD"])
