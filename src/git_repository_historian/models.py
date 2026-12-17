@@ -96,6 +96,7 @@ class WarningCode(StrEnum):
     BLAME_SEMANTIC_FALLBACK = "blame_semantic_fallback"
     CONTENT_MISSING = "content_missing"
     MAILMAP_CHANGED = "mailmap_changed"
+    CHECKS_SKIPPED_BUSY = "checks_skipped_busy"
     OTHER = "other"
 
 

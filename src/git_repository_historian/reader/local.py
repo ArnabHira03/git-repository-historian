@@ -2,15 +2,17 @@ from __future__ import annotations
 
 import dataclasses
 import os
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 from git_repository_historian.models import (
     BaselineResult,
     BranchStatusResult,
     CommitDetail,
+    FileContent,
     InspectResult,
     ObjectFormat,
+    PatchResult,
     RefChanges,
     RefsContainingResult,
     RefsResult,
@@ -20,6 +22,8 @@ from git_repository_historian.reader._baseline import choose_baseline
 from git_repository_historian.reader._branches import branch_status, refs_containing
 from git_repository_historian.reader._commits import CommitStream, parse_detail
 from git_repository_historian.reader._context import RepoContext, open_repository, recheck_access
+from git_repository_historian.reader._files import file_at
+from git_repository_historian.reader._patch import read_patch
 from git_repository_historian.reader._ref_changes import ref_changes
 from git_repository_historian.reader._refs import (
     CommitCount,
@@ -167,4 +171,22 @@ class LocalGitReader:
         self._begin(snapshot, "ref changes")
         result = ref_changes(self._context, since, snapshot)
         self._end(snapshot, "ref changes")
+        return result
+
+    def patch(
+        self,
+        snapshot: Snapshot,
+        revision: str,
+        parent: int = 1,
+        paths: Sequence[str | bytes] | None = None,
+    ) -> PatchResult:
+        self._begin(snapshot, "patch")
+        result = read_patch(self._context, snapshot, revision, parent, paths)
+        self._end(snapshot, "patch")
+        return result
+
+    def file_at(self, snapshot: Snapshot, path: str | bytes, revision: str) -> FileContent:
+        self._begin(snapshot, "file at")
+        result = file_at(self._context, snapshot, path, revision)
+        self._end(snapshot, "file at")
         return result

@@ -274,7 +274,11 @@ class CommitStream:
         if not batch:
             return
         wanted = [oid for commit in batch for oid in _check_ids(commit, self._fmt)]
-        infos = batch_check(self._runner, wanted, self._fmt, operation=OPERATION)
+        infos: dict[str, ObjectInfo] = {}
+        if wanted and self._runner.free_slots == 0:
+            self._skip_checks()
+        elif wanted:
+            infos = batch_check(self._runner, wanted, self._fmt, operation=OPERATION)
         for commit in batch:
             done = self._complete(commit, infos)
             if done.missing_parents:
@@ -283,10 +287,24 @@ class CommitStream:
             self._last = done.sha
             yield done
 
+    def _skip_checks(self) -> None:
+        if any(w.code is WarningCode.CHECKS_SKIPPED_BUSY for w in self._warnings):
+            return
+        self._warnings = (
+            *self._warnings,
+            ReaderWarning(
+                WarningCode.CHECKS_SKIPPED_BUSY,
+                "every Git process slot was in use, so file sizes and referenced commits "
+                "were not checked for some commits",
+            ),
+        )
+
     def _complete(self, commit: Commit, infos: dict[str, ObjectInfo]) -> Commit:
         changes = tuple(self._sized(change, infos) for change in commit.changes)
         references = tuple(
             dataclasses.replace(ref, available=infos[ref.object_id].present)
+            if ref.object_id in infos
+            else ref
             for ref in commit.references
         )
         warnings = commit.warnings + tuple(
@@ -296,7 +314,7 @@ class CommitStream:
                 ref.object_id,
             )
             for ref in references
-            if not ref.available
+            if ref.available is False
         )
         return dataclasses.replace(
             commit, changes=changes, references=references, warnings=warnings
@@ -306,7 +324,9 @@ class CommitStream:
         blob = _blob_to_check(change, self._fmt)
         if blob is None:
             return change
-        info = infos[blob]
+        info = infos.get(blob)
+        if info is None:
+            return change
         if info.size is not None and info.size > self._limits.diff_file_bytes:
             return dataclasses.replace(change, line_counts_missing=LineCountGap.TOO_LARGE)
         return change

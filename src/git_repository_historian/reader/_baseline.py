@@ -28,6 +28,7 @@ from git_repository_historian.reader.arguments import (
 from git_repository_historian.reader.coverage import is_complete, missing_object_gap, unknown
 from git_repository_historian.reader.errors import (
     AmbiguousRevisionError,
+    MissingObjectError,
     ParseError,
     RequestError,
 )
@@ -284,4 +285,20 @@ def choose_baseline(context: RepoContext, snapshot: Snapshot, name: str | None) 
         last_updated=updated,
         certainty=resolved.certainty,
         warnings=tuple(warnings),
+    )
+
+
+def resolve_in_snapshot(
+    context: RepoContext, snapshot: Snapshot, revision: str, *, operation: str
+) -> str:
+    candidate = caller_candidate(context, snapshot, revision)
+    resolved = peel_to_commit(context, candidate.target, candidate.name or revision)
+    if resolved.commit is not None:
+        return resolved.commit
+    if candidate.target is not None and is_complete(resolved.certainty):
+        raise RequestError("the revision does not point to a commit", operation=operation)
+    raise MissingObjectError(
+        "the revision's commit is not available here",
+        operation=operation,
+        object_id=candidate.target,
     )

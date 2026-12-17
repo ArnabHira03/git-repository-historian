@@ -15,6 +15,7 @@ from git_repository_historian.models import (
     LineCountGap,
     WarningCode,
 )
+from git_repository_historian.reader import _commits as commits_module
 from git_repository_historian.reader.errors import RequestError
 from git_repository_historian.reader.limits import Limits
 from git_repository_historian.reader.local import CommitStream, LocalGitReader
@@ -253,3 +254,18 @@ def test_mailmap_identity(repo: TestRepo) -> None:
     assert author.raw.name == "Test Author"
     assert author.mapped.name == "Mapped Name"
     assert author.mapped.email == "mapped@example.com"
+
+
+def test_checks_skipped_when_every_slot_is_busy(
+    repo: TestRepo, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first = repo.commit_file("a.txt", "a\n")
+    repo.git("revert", "--no-edit", first)
+    monkeypatch.setattr(commits_module, "BATCH_COMMITS", 1)
+    reader = LocalGitReader(repo.path, limits=Limits(git_processes=1))
+    with reader.commits(reader.snapshot()) as stream:
+        commits = list(stream)
+    revert = commits[0]
+    assert [ref.available for ref in revert.references] == [None]
+    assert stream.summary is not None
+    assert any(w.code is WarningCode.CHECKS_SKIPPED_BUSY for w in stream.summary.warnings)
