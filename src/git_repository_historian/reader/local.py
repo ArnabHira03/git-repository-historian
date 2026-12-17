@@ -14,6 +14,7 @@ from git_repository_historian.models import (
     FileContent,
     FileHistoryResult,
     InspectResult,
+    LandedEvidence,
     LineHistoryResult,
     ObjectFormat,
     PatchResult,
@@ -29,6 +30,7 @@ from git_repository_historian.reader._commits import CommitStream, parse_detail
 from git_repository_historian.reader._context import RepoContext, open_repository, recheck_access
 from git_repository_historian.reader._file_history import file_history
 from git_repository_historian.reader._files import file_at
+from git_repository_historian.reader._landed import landed_evidence
 from git_repository_historian.reader._line_history import line_history
 from git_repository_historian.reader._patch import read_patch
 from git_repository_historian.reader._ref_changes import ref_changes
@@ -244,4 +246,12 @@ class LocalGitReader:
             ignore_revs=ignore_revs,
         )
         self._end(snapshot, "blame")
+        return result
+
+    def landed_evidence(
+        self, snapshot: Snapshot, branch: str, baseline: BaselineResult | str | None = None
+    ) -> LandedEvidence:
+        self._begin(snapshot, "landed evidence")
+        result = landed_evidence(self._context, snapshot, branch, baseline)
+        self._end(snapshot, "landed evidence")
         return result

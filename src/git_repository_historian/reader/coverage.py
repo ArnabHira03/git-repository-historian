@@ -69,6 +69,10 @@ def other_file_gap(affected: str, *object_ids: str) -> Gap:
     return Gap(GapCause.CONTINUES_IN_OTHER_FILE, affected, tuple(object_ids))
 
 
+def merge_base_gap(affected: str, *object_ids: str) -> Gap:
+    return Gap(GapCause.NO_SINGLE_MERGE_BASE, affected, tuple(object_ids))
+
+
 def missing_object_gap(affected: str, *object_ids: str) -> Gap:
     return Gap(GapCause.MISSING_OBJECT, affected, tuple(object_ids))
 

@@ -19,6 +19,7 @@ class GapCause(StrEnum):
     LIMIT_REACHED = "limit_reached"
     BRANCHES_NOT_FETCHED = "branches_not_fetched"
     CONTINUES_IN_OTHER_FILE = "continues_in_other_file"
+    NO_SINGLE_MERGE_BASE = "no_single_merge_base"
 
 
 class LimitKind(StrEnum):
