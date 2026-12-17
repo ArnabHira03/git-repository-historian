@@ -42,20 +42,40 @@ def _ids_in(stderr: bytes, fmt: ObjectFormat) -> list[str]:
     return [oid for oid in found if len(oid) == fmt.hex_length]
 
 
-def _parse_entry(output: bytes, raw: bytes, fmt: ObjectFormat) -> TreeEntry:
+def _parse_entry(output: bytes, raw: bytes, fmt: ObjectFormat, operation: str) -> TreeEntry:
     records = output.split(b"\0")
     if len(records) != 2 or records[1] != b"":
-        raise ParseError("unexpected tree listing from Git", operation=OPERATION)
+        raise ParseError("unexpected tree listing from Git", operation=operation)
     header, tab, name = records[0].partition(b"\t")
     parts = header.split()
     if not tab or name != raw or len(parts) != 4:
-        raise ParseError("unexpected tree listing from Git", operation=OPERATION)
+        raise ParseError("unexpected tree listing from Git", operation=operation)
     mode, kind, oid_raw, size_raw = parts
     oid = oid_raw.decode("ascii", "replace")
     if len(oid) != fmt.hex_length or not re.fullmatch(r"[0-9a-f]+", oid):
-        raise ParseError("unexpected tree listing from Git", operation=OPERATION)
+        raise ParseError("unexpected tree listing from Git", operation=operation)
     size = int(size_raw) if size_raw.isdigit() else None
     return TreeEntry(mode, kind, oid, size)
+
+
+def read_tree_entry(
+    context: RepoContext, commit: str, raw: bytes, *, operation: str
+) -> TreeEntry | None:
+    runner = context.runner
+    fmt = context.object_format
+    result = runner.run(cmd_ls_tree_entry(commit, raw), operation=operation)
+    if result.returncode != 0:
+        raise classify_failure(
+            runner,
+            operation=operation,
+            returncode=result.returncode,
+            stderr=result.stderr,
+            fmt=fmt,
+            needed=[commit, *_ids_in(result.stderr, fmt)],
+        )
+    if not result.stdout:
+        return None
+    return _parse_entry(result.stdout, raw, fmt, operation)
 
 
 def file_at(
@@ -66,19 +86,9 @@ def file_at(
     runner = context.runner
     fmt = context.object_format
     limits = context.limits
-    result = runner.run(cmd_ls_tree_entry(commit, raw), operation=OPERATION)
-    if result.returncode != 0:
-        raise classify_failure(
-            runner,
-            operation=OPERATION,
-            returncode=result.returncode,
-            stderr=result.stderr,
-            fmt=fmt,
-            needed=[commit, *_ids_in(result.stderr, fmt)],
-        )
-    if not result.stdout:
+    entry = read_tree_entry(context, commit, raw, operation=OPERATION)
+    if entry is None:
         raise RequestError("the path is not in this commit", operation=OPERATION)
-    entry = _parse_entry(result.stdout, raw, fmt)
     if entry.type == b"tree":
         raise RequestError("the path is a folder, not a file", operation=OPERATION)
     if entry.type == b"commit":

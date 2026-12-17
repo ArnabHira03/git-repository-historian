@@ -18,6 +18,7 @@ class GapCause(StrEnum):
     DAMAGED_OBJECT = "damaged_object"
     LIMIT_REACHED = "limit_reached"
     BRANCHES_NOT_FETCHED = "branches_not_fetched"
+    CONTINUES_IN_OTHER_FILE = "continues_in_other_file"
 
 
 class LimitKind(StrEnum):

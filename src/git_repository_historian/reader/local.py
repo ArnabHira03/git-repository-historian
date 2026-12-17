@@ -7,10 +7,14 @@ from pathlib import Path
 
 from git_repository_historian.models import (
     BaselineResult,
+    BlameMode,
+    BlameResult,
     BranchStatusResult,
     CommitDetail,
     FileContent,
+    FileHistoryResult,
     InspectResult,
+    LineHistoryResult,
     ObjectFormat,
     PatchResult,
     RefChanges,
@@ -19,10 +23,13 @@ from git_repository_historian.models import (
     Snapshot,
 )
 from git_repository_historian.reader._baseline import choose_baseline
+from git_repository_historian.reader._blame import blame
 from git_repository_historian.reader._branches import branch_status, refs_containing
 from git_repository_historian.reader._commits import CommitStream, parse_detail
 from git_repository_historian.reader._context import RepoContext, open_repository, recheck_access
+from git_repository_historian.reader._file_history import file_history
 from git_repository_historian.reader._files import file_at
+from git_repository_historian.reader._line_history import line_history
 from git_repository_historian.reader._patch import read_patch
 from git_repository_historian.reader._ref_changes import ref_changes
 from git_repository_historian.reader._refs import (
@@ -189,4 +196,52 @@ class LocalGitReader:
         self._begin(snapshot, "file at")
         result = file_at(self._context, snapshot, path, revision)
         self._end(snapshot, "file at")
+        return result
+
+    def file_history(
+        self, snapshot: Snapshot, path: str | bytes, revision: str = "HEAD"
+    ) -> FileHistoryResult:
+        self._begin(snapshot, "file history")
+        result = file_history(self._context, snapshot, path, revision)
+        self._end(snapshot, "file history")
+        return result
+
+    def line_history(
+        self,
+        snapshot: Snapshot,
+        path: str | bytes,
+        start: int,
+        end: int,
+        revision: str = "HEAD",
+    ) -> LineHistoryResult:
+        self._begin(snapshot, "line history")
+        result = line_history(
+            self._context, snapshot, path, start=start, end=end, revision=revision
+        )
+        self._end(snapshot, "line history")
+        return result
+
+    def blame(
+        self,
+        snapshot: Snapshot,
+        path: str | bytes,
+        revision: str = "HEAD",
+        *,
+        start: int | None = None,
+        end: int | None = None,
+        mode: BlameMode | str = BlameMode.STRICT,
+        ignore_revs: Sequence[str] = (),
+    ) -> BlameResult:
+        self._begin(snapshot, "blame")
+        result = blame(
+            self._context,
+            snapshot,
+            path,
+            revision,
+            start=start,
+            end=end,
+            mode=mode,
+            ignore_revs=ignore_revs,
+        )
+        self._end(snapshot, "blame")
         return result
