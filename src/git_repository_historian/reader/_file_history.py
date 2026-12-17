@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import NoReturn
@@ -22,16 +23,22 @@ from git_repository_historian.models import (
     Snapshot,
 )
 from git_repository_historian.reader import _baseline
-from git_repository_historian.reader._context import RepoContext
+from git_repository_historian.reader._batch import batch_check
+from git_repository_historian.reader._context import RepoContext, read_config_entries
 from git_repository_historian.reader._failures import classify_failure, run_checked
 from git_repository_historian.reader._files import read_tree_entry
 from git_repository_historian.reader._objects import header_lines, read_objects
-from git_repository_historian.reader._repo_state import COMMIT_HEADER_BYTES, boundary_parents
+from git_repository_historian.reader._repo_state import (
+    COMMIT_HEADER_BYTES,
+    boundary_parents,
+    has_promisor_packs,
+)
 from git_repository_historian.reader.arguments import check_repo_path
 from git_repository_historian.reader.coverage import (
     damaged_object_gap,
     missing_object_gap,
     partial,
+    partial_clone_configured,
     shallow_gap,
     unknown,
 )
@@ -41,7 +48,11 @@ from git_repository_historian.reader.errors import (
     ParseError,
     RequestError,
 )
-from git_repository_historian.reader.git import cmd_diff_tree_candidate, cmd_log_file_history
+from git_repository_historian.reader.git import (
+    RenameMode,
+    cmd_diff_tree_candidate,
+    cmd_log_file_history,
+)
 from git_repository_historian.reader.patch_parser import parse_raw_changes
 
 OPERATION = "file history"
@@ -51,6 +62,7 @@ NEWLINE = ord("\n")
 HEADER_FIELDS = 3
 MAX_TOKEN_BYTES = 1 << 20
 MIN_CANDIDATE_SCORE = 30
+SPOOL_BYTES = 8 << 20
 PAIRED = (b"R", b"C")
 MOVED = (ChangeKind.RENAMED, ChangeKind.COPIED)
 EDITED = (ChangeKind.MODIFIED, ChangeKind.TYPE_CHANGED)
@@ -82,6 +94,8 @@ class _Pending:
     is_merge: bool = False
     others: tuple[bytes, ...] = ()
     boundary: bool = False
+    blob: str | None = None
+    other_objects: tuple[str, ...] = ()
 
 
 class _RecordReader:
@@ -238,8 +252,10 @@ def _find(changes: tuple[FileChange, ...], path: bytes) -> FileChange | None:
     return None
 
 
-def _others(changes: tuple[FileChange, ...], skip: tuple[bytes | None, ...]) -> tuple[bytes, ...]:
-    found: dict[bytes, None] = {}
+def _others(
+    changes: tuple[FileChange, ...], skip: tuple[bytes | None, ...]
+) -> dict[bytes, str | None]:
+    found: dict[bytes, str | None] = {}
     for change in changes:
         if change.kind is ChangeKind.DELETED and change.old_path is not None:
             name = change.old_path.raw
@@ -248,8 +264,8 @@ def _others(changes: tuple[FileChange, ...], skip: tuple[bytes | None, ...]) -> 
         else:
             continue
         if name not in skip:
-            found[name] = None
-    return tuple(found)
+            found[name] = change.old_object
+    return found
 
 
 class _Walker:
@@ -362,7 +378,7 @@ class _Walker:
         others = (
             _others(changes, (path, previous))
             if change.kind in (ChangeKind.ADDED, ChangeKind.RENAMED)
-            else ()
+            else {}
         )
         self.pending.append(
             _Pending(
@@ -372,7 +388,9 @@ class _Walker:
                 parent,
                 previous,
                 change.score if previous is not None else None,
-                others=others,
+                others=tuple(others),
+                blob=change.new_object,
+                other_objects=tuple(oid for oid in others.values() if oid is not None),
             )
         )
 
@@ -463,35 +481,56 @@ def _path_reused(context: RepoContext, parent: str, path: bytes) -> bool:
     return False
 
 
-def _walk(context: RepoContext, walker: _Walker, commit: str) -> None:
+def _walk(context: RepoContext, walker: _Walker, commit: str, renames: RenameMode) -> None:
     runner = context.runner
-    reader = _RecordReader(context.object_format, walker.is_wanted, walker.process)
-    with runner.stream(
-        cmd_log_file_history(commit),
-        operation=OPERATION,
-        timeout=context.limits.bulk_seconds,
-    ) as stream:
-        for chunk in stream:
-            reader.feed(chunk)
-        returncode = stream.returncode
-        stderr = stream.stderr
-    if returncode != 0:
-        raise classify_failure(
-            runner,
+    with tempfile.SpooledTemporaryFile(max_size=SPOOL_BYTES) as spool:
+        with runner.stream(
+            cmd_log_file_history(commit, renames=renames),
             operation=OPERATION,
-            returncode=returncode,
-            stderr=stderr,
-            fmt=context.object_format,
-            needed=[commit],
-        )
+            timeout=context.limits.bulk_seconds,
+        ) as stream:
+            for chunk in stream:
+                spool.write(chunk)
+            returncode = stream.returncode
+            stderr = stream.stderr
+        if returncode != 0:
+            raise classify_failure(
+                runner,
+                operation=OPERATION,
+                returncode=returncode,
+                stderr=stderr,
+                fmt=context.object_format,
+                needed=[commit],
+            )
+        spool.seek(0)
+        reader = _RecordReader(context.object_format, walker.is_wanted, walker.process)
+        size = max(context.limits.read_chunk_bytes, 1)
+        while chunk := spool.read(size):
+            reader.feed(chunk)
     reader.finish()
 
 
+def _needed_objects(item: _Pending) -> tuple[str, ...]:
+    if item.parent is None or not item.others:
+        return ()
+    found = list(item.other_objects)
+    if item.blob is not None:
+        found.append(item.blob)
+    return tuple(found)
+
+
+def _missing_content(context: RepoContext, pending: list[_Pending]) -> set[str]:
+    ids = [oid for item in pending for oid in _needed_objects(item)]
+    infos = batch_check(context.runner, ids, context.object_format, operation=OPERATION)
+    return {oid for oid, info in infos.items() if not info.present}
+
+
 def _finish(
-    context: RepoContext, pending: list[_Pending]
+    context: RepoContext, pending: list[_Pending], check_content: bool
 ) -> tuple[tuple[FileHistoryEntry, ...], list[Gap]]:
     gaps: list[Gap] = []
     entries: list[FileHistoryEntry] = []
+    absent = _missing_content(context, pending) if check_content else set()
     for item in pending:
         change = item.change
         if item.boundary:
@@ -499,7 +538,13 @@ def _finish(
             if missing:
                 change = ChangeKind.UNKNOWN
                 gaps.append(shallow_gap(f"commit {item.commit}", *missing))
-        candidates, truncation = _candidates(context, item)
+        missing = tuple(dict.fromkeys(oid for oid in _needed_objects(item) if oid in absent))
+        if missing:
+            gaps.append(missing_object_gap(f"commit {item.commit}", *missing))
+            candidates: tuple[CandidatePath, ...] = ()
+            truncation: LimitRecord | None = None
+        else:
+            candidates, truncation = _candidates(context, item)
         reused = (
             change is ChangeKind.ADDED
             and item.parent is not None
@@ -522,27 +567,45 @@ def _finish(
     return tuple(entries), gaps
 
 
+def _partial_clone(context: RepoContext) -> bool:
+    return has_promisor_packs(context) or partial_clone_configured(read_config_entries(context))
+
+
 def file_history(
     context: RepoContext, snapshot: Snapshot, path: str | bytes, revision: str
 ) -> FileHistoryResult:
     commit = _baseline.resolve_in_snapshot(context, snapshot, revision, operation=OPERATION)
     raw = check_repo_path(path)
-    entry = read_tree_entry(context, commit, raw, operation=OPERATION)
+    repo_path = RepoPath.from_bytes(raw)
+    try:
+        entry = read_tree_entry(context, commit, raw, operation=OPERATION)
+    except MissingObjectError as error:
+        gap = missing_object_gap(OPERATION, error.object_id or commit)
+        return FileHistoryResult(repo_path, commit, (), False, unknown(gap))
+    except DamagedObjectError as error:
+        gap = damaged_object_gap(OPERATION, error.object_id or commit)
+        return FileHistoryResult(repo_path, commit, (), False, unknown(gap))
     if entry is None:
         raise RequestError("the path is not in this commit", operation=OPERATION)
     if entry.type == b"tree":
         raise RequestError("the path is a folder", operation=OPERATION)
-    repo_path = RepoPath.from_bytes(raw)
-    walker = _Walker(context, snapshot, commit, raw)
+    exact = False
     try:
-        _walk(context, walker, commit)
+        try:
+            walker = _Walker(context, snapshot, commit, raw)
+            _walk(context, walker, commit, RenameMode.DETECT)
+        except MissingObjectError:
+            exact = True
+            walker = _Walker(context, snapshot, commit, raw)
+            _walk(context, walker, commit, RenameMode.EXACT)
     except MissingObjectError as error:
         gap = missing_object_gap(OPERATION, error.object_id or commit)
         return FileHistoryResult(repo_path, commit, (), False, unknown(gap))
     except DamagedObjectError:
         gap = damaged_object_gap(OPERATION, commit)
         return FileHistoryResult(repo_path, commit, (), False, unknown(gap))
-    entries, gaps = _finish(context, walker.pending)
+    check_content = exact or _partial_clone(context)
+    entries, gaps = _finish(context, walker.pending, check_content)
     certainty: Certainty = partial(*gaps) if gaps else COMPLETE
     ambiguous = any(item.candidates for item in entries)
     return FileHistoryResult(repo_path, commit, entries, ambiguous, certainty)

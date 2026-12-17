@@ -324,6 +324,9 @@ def test_log_and_rev_list_templates(repo: TestRepo, runner: GitRunner) -> None:
     assert runner.run(cmd_merge_base_is_ancestor(side, main), operation="t").returncode == 1
     history = run_ok(runner, cmd_log_file_history(merge))
     assert history.count(b"\x1e") == 5
+    exact = run_ok(runner, cmd_log_file_history(merge, renames=RenameMode.EXACT))
+    assert exact.count(b"\x1e") == 5
+    assert "-M100%" in cmd_log_file_history(merge, renames=RenameMode.EXACT).args
     reflog = run_ok(runner, cmd_reflog_latest("refs/heads/main"))
     assert reflog.startswith(merge.encode() + b"\0main@{")
 

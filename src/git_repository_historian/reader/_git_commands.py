@@ -119,7 +119,7 @@ RENAME_OPTIONS: dict[RenameMode, tuple[str, ...]] = {
 }
 
 LOG_CHANGE_OPTIONS: dict[LogChanges, tuple[str, ...]] = {
-    LogChanges.NONE: ("--no-patch",),
+    LogChanges.NONE: ("--no-patch", "--diff-merges=off"),
     LogChanges.RAW_NO_RENAMES: ("--raw", "--no-renames"),
     LogChanges.RAW_EXACT_RENAMES: ("--raw", "-M100%", f"-l{RENAME_LIMIT}"),
     LogChanges.RAW_RENAMES: ("--raw", "-M", f"-l{RENAME_LIMIT}"),
@@ -412,13 +412,17 @@ def cmd_patch_id(mode: PatchIdMode) -> GitCommand:
     )
 
 
-def cmd_log_file_history(commit: str, *, paths: Sequence[str | bytes] = ()) -> GitCommand:
+def cmd_log_file_history(
+    commit: str,
+    *,
+    paths: Sequence[str | bytes] = (),
+    renames: RenameMode = RenameMode.DETECT,
+) -> GitCommand:
     checked = _paths(paths)
     args: list[Arg] = [
         "-z",
         "--raw",
-        "-M",
-        f"-l{RENAME_LIMIT}",
+        *RENAME_OPTIONS[RenameMode(renames)],
         "--diff-merges=separate",
         "--topo-order",
         "--no-decorate",

@@ -24,13 +24,19 @@ from git_repository_historian.reader._failures import classify_failure, run_chec
 from git_repository_historian.reader._objects import read_objects
 from git_repository_historian.reader.arguments import check_repo_path
 from git_repository_historian.reader.coverage import (
+    damaged_object_gap,
     limit_gap,
     missing_object_gap,
     shallow_gap,
     unknown,
     with_gaps,
 )
-from git_repository_historian.reader.errors import ParseError, RequestError
+from git_repository_historian.reader.errors import (
+    DamagedObjectError,
+    MissingObjectError,
+    ParseError,
+    RequestError,
+)
 from git_repository_historian.reader.git import (
     RenameMode,
     cmd_diff_tree_changes,
@@ -171,6 +177,30 @@ class _Matcher:
         self._flush()
 
 
+def _object_gap(error: MissingObjectError | DamagedObjectError, commit: str) -> Gap:
+    ids = (error.object_id,) if error.object_id else (commit,)
+    if isinstance(error, MissingObjectError):
+        return missing_object_gap(OPERATION, *ids)
+    return damaged_object_gap(OPERATION, *ids)
+
+
+def _list_changes(
+    context: RepoContext,
+    commit: str,
+    parent_id: str | None,
+    renames: RenameMode,
+    needed: list[str],
+) -> bytes:
+    listed = run_checked(
+        context.runner,
+        cmd_diff_tree_changes(commit, parent_id, renames=renames),
+        operation=OPERATION,
+        fmt=context.object_format,
+        needed=needed,
+    )
+    return listed.stdout
+
+
 def read_patch(
     context: RepoContext,
     snapshot: Snapshot,
@@ -186,10 +216,13 @@ def read_patch(
             raise RequestError("paths must be a sequence", operation=OPERATION)
         wanted = [check_repo_path(path) for path in paths]
     commit = _baseline.resolve_in_snapshot(context, snapshot, revision, operation=OPERATION)
-    item = read_objects(
-        runner, [commit], fmt, keep=_repo_state.COMMIT_HEADER_BYTES, operation=OPERATION
-    )[commit]
-    parents = _repo_state.commit_parents(item, operation=OPERATION)
+    try:
+        item = read_objects(
+            runner, [commit], fmt, keep=_repo_state.COMMIT_HEADER_BYTES, operation=OPERATION
+        )[commit]
+        parents = _repo_state.commit_parents(item, operation=OPERATION)
+    except (MissingObjectError, DamagedObjectError) as error:
+        return PatchResult(commit, None, parent, (), unknown(_object_gap(error, commit)))
     number = _check_parent(parent, len(parents))
     parent_id = parents[number - 1] if parents else None
 
@@ -204,19 +237,30 @@ def read_patch(
             return PatchResult(commit, parent_id, number, (), unknown(gap))
 
     needed = [commit] if parent_id is None else [commit, parent_id]
-    listed = run_checked(
-        runner,
-        cmd_diff_tree_changes(commit, parent_id, renames=RenameMode.DETECT),
-        operation=OPERATION,
-        fmt=fmt,
-        needed=needed,
-    )
-    changes = list(parse_raw_changes(listed.stdout, fmt, operation=OPERATION))
+    gaps: list[Gap] = []
+    warnings: list[ReaderWarning] = []
+    renames = RenameMode.DETECT
+    try:
+        listed = _list_changes(context, commit, parent_id, renames, needed)
+    except DamagedObjectError as error:
+        return PatchResult(commit, parent_id, number, (), unknown(_object_gap(error, commit)))
+    except MissingObjectError as error:
+        renames = RenameMode.EXACT
+        try:
+            listed = _list_changes(context, commit, parent_id, renames, needed)
+        except (MissingObjectError, DamagedObjectError) as retry:
+            return PatchResult(commit, parent_id, number, (), unknown(_object_gap(retry, commit)))
+        gaps.append(_object_gap(error, commit))
+        warnings.append(
+            ReaderWarning(
+                WarningCode.RENAME_DETECTION_REDUCED,
+                "only exact renames were detected because file content is not available here",
+            )
+        )
+    changes = list(parse_raw_changes(listed, fmt, operation=OPERATION))
     if wanted is not None:
         changes = [change for change in changes if _selected(change, wanted)]
 
-    gaps: list[Gap] = []
-    warnings: list[ReaderWarning] = []
     blob_ids = [oid for change in changes for oid in _blobs(change)]
     infos = batch_check(runner, blob_ids, fmt, operation=OPERATION)
     patches: dict[int, FilePatch] = {}
@@ -256,7 +300,7 @@ def read_patch(
         parser = PatchParser(fmt, context.limits, operation=OPERATION)
         matcher = _Matcher(expected, skipped)
         for spec in calls:
-            command = cmd_diff_tree_patch(commit, parent_id, paths=spec, renames=RenameMode.DETECT)
+            command = cmd_diff_tree_patch(commit, parent_id, paths=spec, renames=renames)
             with runner.stream(command, operation=OPERATION) as stream:
                 for chunk in stream:
                     for parsed in parser.feed(chunk):

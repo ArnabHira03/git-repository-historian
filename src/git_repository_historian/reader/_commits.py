@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import dataclasses
+import re
 from collections.abc import Callable, Generator, Iterator
 from types import TracebackType
 
@@ -18,6 +19,7 @@ from git_repository_historian.models import (
     ObjectType,
     ReaderWarning,
     RefsResult,
+    RenameDetection,
     Snapshot,
     StreamSummary,
     WarningCode,
@@ -26,18 +28,44 @@ from git_repository_historian.reader._batch import ObjectInfo, batch_check
 from git_repository_historian.reader._context import RepoContext
 from git_repository_historian.reader._failures import classify_failure
 from git_repository_historian.reader._git_input import revision_lines
-from git_repository_historian.reader._objects import read_objects
+from git_repository_historian.reader._objects import ObjectData, header_lines, read_objects
 from git_repository_historian.reader._refs import reachable_tips, read_refs
-from git_repository_historian.reader._repo_state import COMMIT_HEADER_BYTES, commit_parents
-from git_repository_historian.reader.coverage import shallow_gap, with_gaps
-from git_repository_historian.reader.errors import LimitReachedError, ParseError, RequestError
-from git_repository_historian.reader.git import GitRunner, GitStream, LogChanges, cmd_log_commits
+from git_repository_historian.reader._repo_state import (
+    COMMIT_HEADER_BYTES,
+    commit_parents,
+    has_promisor_packs,
+)
+from git_repository_historian.reader.coverage import (
+    combine,
+    damaged_object_gap,
+    merge_gaps,
+    missing_object_gap,
+    shallow_gap,
+    unknown,
+    with_gaps,
+)
+from git_repository_historian.reader.errors import (
+    DamagedObjectError,
+    LimitReachedError,
+    MissingObjectError,
+    ParseError,
+    ReaderError,
+    RequestError,
+)
+from git_repository_historian.reader.git import (
+    GitRunner,
+    GitStream,
+    LogChanges,
+    cmd_log_commits,
+    cmd_rev_list_missing,
+)
 from git_repository_historian.reader.limits import Limits
 from git_repository_historian.reader.log_parser import LogParser
 
 OPERATION = "commits"
 BATCH_COMMITS = 1_000
 BATCH_OBJECT_IDS = 10_000
+MAX_FAILURES = 1_000
 
 _LOG_CHANGES = {
     CommitDetail.FULL: LogChanges.RAW_NUMSTAT_RENAMES,
@@ -93,6 +121,13 @@ class CommitStream:
         self._delivered = 0
         self._last: str | None = None
         self._summary: StreamSummary | None = None
+        self._excluded: tuple[str, ...] = ()
+        self._partial = False
+        self._seen: set[str] = set()
+        self._unknown: list[Gap] = []
+        self._missing_commits: frozenset[str] = frozenset()
+        self._failures = 0
+        self._hex = re.compile(rb"[0-9a-f]{%d}" % self._fmt.hex_length)
 
     @property
     def summary(self) -> StreamSummary | None:
@@ -143,9 +178,13 @@ class CommitStream:
         self._tips = reachable_tips(refs)
         self._certainty = refs.certainty
         excluded, dropped = self._since_tips()
+        self._excluded = excluded
         self._warnings = (*refs.warnings, *dropped)
         self._boundary = self._read_boundary()
         if not self._tips:
+            return
+        self._partial = has_promisor_packs(self._context)
+        if self._partial:
             return
         command = cmd_log_commits(_LOG_CHANGES[self._detail])
         self._git = self._runner.stream(
@@ -209,41 +248,256 @@ class CommitStream:
             raise
 
     def _run(self) -> Iterator[Commit]:
-        stream = self._git
-        if stream is not None:
-            parser = LogParser(self._fmt, self._limits, detail=self._detail, operation=OPERATION)
-            pending: list[Commit] = []
-            pending_ids = 0
-            for chunk in stream:
-                for parsed in parser.feed(chunk):
-                    commit = self._at_boundary(parsed)
-                    pending.append(commit)
-                    pending_ids += len(_check_ids(commit, self._fmt))
-                    if len(pending) >= BATCH_COMMITS or pending_ids >= BATCH_OBJECT_IDS:
-                        yield from self._deliver(pending)
-                        pending = []
-                        pending_ids = 0
-            returncode = stream.returncode
-            stderr = stream.stderr
-            if returncode != 0:
-                yield from self._deliver(pending)
-                raise classify_failure(
-                    self._runner,
-                    operation=OPERATION,
-                    returncode=returncode,
-                    stderr=stderr,
-                    fmt=self._fmt,
-                    needed=self._tips,
-                )
-            pending.extend(self._at_boundary(commit) for commit in parser.finish())
-            yield from self._deliver(pending)
+        if self._git is not None:
+            yield from self._read_normal(self._git)
+        elif self._partial:
+            yield from self._recover()
         self._end()
+        certainty = with_gaps(self._certainty, *self._gaps)
+        if self._unknown:
+            certainty = combine(certainty, unknown(*self._unknown))
         self._summary = StreamSummary(
             delivered=self._delivered,
             last_delivered=self._last,
-            certainty=with_gaps(self._certainty, *self._gaps),
+            certainty=certainty,
             warnings=self._warnings,
         )
+
+    def _read_normal(self, stream: GitStream) -> Iterator[Commit]:
+        parser = LogParser(self._fmt, self._limits, detail=self._detail, operation=OPERATION)
+        pending: list[Commit] = []
+        pending_ids = 0
+        for chunk in stream:
+            for parsed in parser.feed(chunk):
+                commit = self._at_boundary(parsed)
+                pending.append(commit)
+                pending_ids += len(_check_ids(commit, self._fmt))
+                if len(pending) >= BATCH_COMMITS or pending_ids >= BATCH_OBJECT_IDS:
+                    yield from self._deliver(pending)
+                    pending = []
+                    pending_ids = 0
+        returncode = stream.returncode
+        stderr = stream.stderr
+        if returncode != 0:
+            yield from self._deliver(pending)
+            error = classify_failure(
+                self._runner,
+                operation=OPERATION,
+                returncode=returncode,
+                stderr=stderr,
+                fmt=self._fmt,
+                needed=self._tips,
+            )
+            if not isinstance(error, (MissingObjectError, DamagedObjectError)):
+                raise error
+            stream.close()
+            yield from self._recover()
+            return
+        pending.extend(self._at_boundary(commit) for commit in parser.finish())
+        yield from self._deliver(pending)
+
+    def _recover(self) -> Iterator[Commit]:
+        listed, missing = self._list_commits()
+        self._missing_commits = frozenset(missing)
+        if missing:
+            self._unknown.append(missing_object_gap("history behind missing commits", *missing))
+        ids = [oid for oid in listed if oid not in self._seen]
+        for start in range(0, len(ids), BATCH_COMMITS):
+            yield from self._deliver(self._recover_batch(ids[start : start + BATCH_COMMITS]))
+
+    def _list_commits(self) -> tuple[list[str], list[str]]:
+        output = bytearray()
+        with self._runner.stream(
+            cmd_rev_list_missing(),
+            operation=OPERATION,
+            stdin=[revision_lines(self._tips, self._fmt, self._excluded)],
+            timeout=self._limits.bulk_seconds,
+        ) as stream:
+            for chunk in stream:
+                output += chunk
+            returncode = stream.returncode
+            stderr = stream.stderr
+        lines = bytes(output).split(b"\n")
+        lines.pop()
+        listed: list[str] = []
+        missing: list[str] = []
+        for line in lines:
+            target = missing if line.startswith(b"?") else listed
+            value = line[1:] if target is missing else line
+            if self._hex.fullmatch(value) is None:
+                raise ParseError("unexpected commit list from Git", operation=OPERATION)
+            target.append(value.decode("ascii"))
+        if returncode != 0:
+            error = classify_failure(
+                self._runner,
+                operation=OPERATION,
+                returncode=returncode,
+                stderr=stderr,
+                fmt=self._fmt,
+            )
+            last = (listed[-1],) if listed else ()
+            self._gaps.append(_object_gap(error, "commits after the last listed commit", *last))
+        return listed, list(dict.fromkeys(missing))
+
+    def _recover_batch(self, ids: list[str]) -> list[Commit]:
+        read, lost = self._read_changes(ids, LogChanges.NONE, limited=False)
+        self._gaps.extend(lost.values())
+        commits = [read[sha] for sha in ids if sha in read]
+        commits = [self._at_boundary(self._with_missing_parents(c)) for c in commits]
+        pending = [c for c in commits if not c.changes_unknown]
+        found: dict[str, Commit] = {}
+        failed: dict[str, Gap] = {}
+        if self._failures >= MAX_FAILURES:
+            failed = {c.sha: missing_object_gap(f"commit {c.sha}") for c in pending}
+        elif pending:
+            readable, failed = self._check_trees(commits, pending)
+            found = self._read_readable(readable, failed)
+        result: list[Commit] = []
+        for commit in commits:
+            if commit.sha in found:
+                result.append(found[commit.sha])
+            elif commit.sha in failed:
+                result.append(_unknown_changes(commit, failed[commit.sha]))
+            else:
+                result.append(commit)
+        return result
+
+    def _read_readable(self, readable: list[str], failed: dict[str, Gap]) -> dict[str, Commit]:
+        if self._detail is CommitDetail.FILES:
+            found, lost = self._read_changes(readable, LogChanges.RAW_EXACT_RENAMES)
+            failed.update(lost)
+            return found
+        raw, lost = self._read_changes(readable, LogChanges.RAW_NO_RENAMES)
+        failed.update(lost)
+        blobs = {sha: _blobs(commit, self._fmt) for sha, commit in raw.items()}
+        infos = batch_check(
+            self._runner,
+            [oid for ids in blobs.values() for oid in ids],
+            self._fmt,
+            operation=OPERATION,
+        )
+        complete: list[str] = []
+        short: dict[str, tuple[str, ...]] = {}
+        for sha in readable:
+            if sha not in blobs:
+                continue
+            absent = tuple(oid for oid in blobs[sha] if not infos[oid].present)
+            if absent:
+                short[sha] = absent
+            else:
+                complete.append(sha)
+        found, lost = self._read_changes(complete, _LOG_CHANGES[CommitDetail.FULL])
+        failed.update(lost)
+        exact, lost = self._read_changes(list(short), LogChanges.RAW_EXACT_RENAMES)
+        failed.update(lost)
+        for sha, commit in exact.items():
+            found[sha] = _content_missing(commit, short[sha])
+        return found
+
+    def _with_missing_parents(self, commit: Commit) -> Commit:
+        absent = tuple(p for p in commit.parents if p in self._missing_commits)
+        if not absent:
+            return commit
+        return dataclasses.replace(
+            commit,
+            missing_parents=absent,
+            gaps=merge_gaps(commit.gaps, (missing_object_gap(f"commit {commit.sha}", *absent),)),
+        )
+
+    def _check_trees(
+        self, commits: list[Commit], pending: list[Commit]
+    ) -> tuple[list[str], dict[str, Gap]]:
+        trees: dict[str, str | None] = {c.sha: c.tree for c in commits}
+        outside = [
+            c.parents[0]
+            for c in pending
+            if c.parents and c.parents[0] not in trees and c.parents[0] not in self._missing_commits
+        ]
+        if outside:
+            objects = read_objects(
+                self._runner, outside, self._fmt, keep=COMMIT_HEADER_BYTES, operation=OPERATION
+            )
+            for oid, item in objects.items():
+                trees[oid] = _tree_of(item, self._fmt)
+        wanted = [t for t in trees.values() if t is not None]
+        infos = batch_check(self._runner, wanted, self._fmt, operation=OPERATION)
+        readable: list[str] = []
+        failed: dict[str, Gap] = {}
+        for commit in pending:
+            absent: list[str] = []
+            for oid in (commit.sha, *commit.parents[:1]):
+                tree = trees.get(oid)
+                if tree is None:
+                    absent.append(oid)
+                elif not infos[tree].present:
+                    absent.append(tree)
+            if absent:
+                failed[commit.sha] = missing_object_gap(f"commit {commit.sha}", *absent)
+            else:
+                readable.append(commit.sha)
+        return readable, failed
+
+    def _read_changes(
+        self, ids: list[str], changes: LogChanges, *, limited: bool = True
+    ) -> tuple[dict[str, Commit], dict[str, Gap]]:
+        detail = CommitDetail.FILES
+        if changes is LogChanges.NONE or changes is _LOG_CHANGES[CommitDetail.FULL]:
+            detail = self._detail
+        found: dict[str, Commit] = {}
+        failed: dict[str, Gap] = {}
+        start = 0
+        while start < len(ids):
+            if limited and self._failures >= MAX_FAILURES:
+                for sha in ids[start:]:
+                    failed[sha] = missing_object_gap(f"commit {sha}")
+                break
+            commits, returncode, _ = self._log(ids[start:], changes, detail)
+            found.update((c.sha, c) for c in commits)
+            if returncode == 0:
+                break
+            position = start + len(commits)
+            for sha in ids[position : position + 2]:
+                if limited and self._failures >= MAX_FAILURES:
+                    failed[sha] = missing_object_gap(f"commit {sha}")
+                    continue
+                single, code, stderr = self._log([sha], changes, detail)
+                if code == 0:
+                    found[sha] = single[0]
+                    continue
+                self._failures += int(limited)
+                error = classify_failure(
+                    self._runner,
+                    operation=OPERATION,
+                    returncode=code,
+                    stderr=stderr,
+                    fmt=self._fmt,
+                    needed=(sha,),
+                )
+                failed[sha] = _object_gap(error, f"commit {sha}")
+            start = position + 2
+        return found, failed
+
+    def _log(
+        self, ids: list[str], changes: LogChanges, detail: CommitDetail
+    ) -> tuple[list[Commit], int | None, bytes]:
+        parser = LogParser(self._fmt, self._limits, detail=detail, operation=OPERATION)
+        done: list[Commit] = []
+        with self._runner.stream(
+            cmd_log_commits(changes, walk=False),
+            operation=OPERATION,
+            stdin=[revision_lines(ids, self._fmt)],
+            timeout=self._limits.bulk_seconds,
+        ) as stream:
+            for chunk in stream:
+                done.extend(parser.feed(chunk))
+            returncode = stream.returncode
+            stderr = stream.stderr
+        if returncode == 0:
+            done.extend(parser.finish())
+        complete = returncode != 0 or len(done) == len(ids)
+        if not complete or [c.sha for c in done] != ids[: len(done)]:
+            raise ParseError("commit output does not match the request", operation=OPERATION)
+        return done, returncode, stderr
 
     def _at_boundary(self, commit: Commit) -> Commit:
         found = self._boundary.get(commit.sha)
@@ -281,8 +535,8 @@ class CommitStream:
             infos = batch_check(self._runner, wanted, self._fmt, operation=OPERATION)
         for commit in batch:
             done = self._complete(commit, infos)
-            if done.missing_parents:
-                self._gaps.extend(g for g in done.gaps if g.cause is GapCause.SHALLOW_BOUNDARY)
+            self._gaps.extend(done.gaps)
+            self._seen.add(done.sha)
             self._delivered += 1
             self._last = done.sha
             yield done
@@ -351,3 +605,67 @@ def _check_ids(commit: Commit, fmt: ObjectFormat) -> list[str]:
         if blob is not None:
             ids.append(blob)
     return ids
+
+
+def _object_gap(error: ReaderError, affected: str, *object_ids: str) -> Gap:
+    found = (*object_ids, error.object_id) if error.object_id else object_ids
+    if isinstance(error, MissingObjectError):
+        return missing_object_gap(affected, *found)
+    if isinstance(error, DamagedObjectError):
+        return damaged_object_gap(affected, *found)
+    raise error
+
+
+def _tree_of(item: ObjectData, fmt: ObjectFormat) -> str | None:
+    if item.type is not ObjectType.COMMIT:
+        return None
+    parsed = header_lines(item.data)
+    lines = parsed[0] if parsed is not None else item.data.split(b"\n")
+    for line in lines:
+        if line.startswith(b"tree "):
+            tree = line[5:].decode("ascii", "replace")
+            return tree if len(tree) == fmt.hex_length else None
+    return None
+
+
+def _blobs(commit: Commit, fmt: ObjectFormat) -> list[str]:
+    found: list[str] = []
+    for change in commit.changes:
+        if change.is_submodule:
+            continue
+        for oid in (change.old_object, change.new_object):
+            real = _real_id(oid, fmt)
+            if real is not None:
+                found.append(real)
+    return found
+
+
+def _unknown_changes(commit: Commit, gap: Gap) -> Commit:
+    return dataclasses.replace(
+        commit,
+        changes_unknown=True,
+        changes=(),
+        changes_total=None,
+        changes_truncation=None,
+        gaps=merge_gaps(commit.gaps, (gap,)),
+    )
+
+
+def _content_missing(commit: Commit, blobs: tuple[str, ...]) -> Commit:
+    changes = tuple(
+        dataclasses.replace(
+            change,
+            added_lines=None,
+            deleted_lines=None,
+            line_counts_missing=LineCountGap.NO_LINE_COUNTS
+            if change.is_submodule
+            else LineCountGap.CONTENT_MISSING,
+        )
+        for change in commit.changes
+    )
+    return dataclasses.replace(
+        commit,
+        changes=changes,
+        rename_detection=RenameDetection.EXACT_ONLY,
+        gaps=merge_gaps(commit.gaps, (missing_object_gap(f"commit {commit.sha}", *blobs),)),
+    )

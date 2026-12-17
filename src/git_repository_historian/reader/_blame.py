@@ -248,13 +248,33 @@ def blame(
     fmt = context.object_format
     limits = context.limits
     ignored = _ignore_ids(ignore_revs, fmt)
-    entry = _checked_entry(context, commit, raw)
-    _check_commits(context, ignored)
     template = CommandBlameMode.STRICT
     if requested is BlameMode.SEMANTIC:
         template = CommandBlameMode.SEMANTIC
     version = context.git.version
     marks_supported = version >= MARKS_VERSION
+    try:
+        entry = _checked_entry(context, commit, raw)
+    except (MissingObjectError, DamagedObjectError) as error:
+        ids = (error.object_id,) if error.object_id else ()
+        tree_affected = f"commit {commit}"
+        gap = (
+            missing_object_gap(tree_affected, *ids)
+            if isinstance(error, MissingObjectError)
+            else damaged_object_gap(tree_affected, *ids)
+        )
+        return BlameResult(
+            RepoPath.from_bytes(raw),
+            commit,
+            requested,
+            BLAME_MODE_OPTIONS[template] + tuple(f"--ignore-rev={oid}" for oid in ignored),
+            tuple(ignored),
+            version,
+            (),
+            unknown(gap),
+            marks_supported=marks_supported,
+        )
+    _check_commits(context, ignored)
     warnings: list[ReaderWarning] = []
     report, file_warning = _ignore_revs_file(context, commit, ignored)
     if file_warning is not None:

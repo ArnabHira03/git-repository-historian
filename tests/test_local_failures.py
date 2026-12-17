@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import shutil
+from pathlib import Path
 
 import pytest
 
@@ -102,3 +103,26 @@ def test_batch_parser_handles_split_chunks() -> None:
     truncated.feed(f"{oid} blob 3\0ab".encode())
     with pytest.raises(ParseError):
         truncated.finish()
+
+
+def test_classification_reads_ids_from_stderr(repo: TestRepo) -> None:
+    repo.commit_file("a.txt", "a\n")
+    reader = LocalGitReader(repo.path)
+    missing = classify(reader, f"fatal: unable to read tree ({MISSING})".encode())
+    assert isinstance(missing, MissingObjectError)
+    assert missing.object_id == MISSING
+
+
+def test_classification_finds_missing_commit_tree(repo: TestRepo, tmp_path: Path) -> None:
+    repo.commit_file("a.txt", "a\n")
+    head = repo.commit_file("a.txt", "b\n")
+    repo.git("config", "uploadpack.allowFilter", "true")
+    destination = tmp_path / "treeless"
+    repo.git_bytes(
+        "clone", "-q", "--no-checkout", "--filter=tree:0", f"file://{repo.path}", str(destination)
+    )
+    tree = repo.git("rev-parse", f"{head}^{{tree}}")
+    reader = LocalGitReader(destination)
+    missing = classify(reader, b"fatal: not a tree object", (head,))
+    assert isinstance(missing, MissingObjectError)
+    assert missing.object_id == tree
