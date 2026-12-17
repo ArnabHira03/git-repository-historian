@@ -7,15 +7,20 @@ from pathlib import Path
 
 from git_repository_historian.models import (
     BaselineResult,
+    BranchStatusResult,
     CommitDetail,
     InspectResult,
     ObjectFormat,
+    RefChanges,
+    RefsContainingResult,
     RefsResult,
     Snapshot,
 )
 from git_repository_historian.reader._baseline import choose_baseline
+from git_repository_historian.reader._branches import branch_status, refs_containing
 from git_repository_historian.reader._commits import CommitStream, parse_detail
 from git_repository_historian.reader._context import RepoContext, open_repository, recheck_access
+from git_repository_historian.reader._ref_changes import ref_changes
 from git_repository_historian.reader._refs import (
     CommitCount,
     count_reachable,
@@ -143,3 +148,23 @@ class LocalGitReader:
             begin=lambda: self._begin(snapshot, "commits"),
             end=lambda: self._end(snapshot, "commits"),
         )
+
+    def branch_status(
+        self, snapshot: Snapshot, baseline: BaselineResult | str | None = None
+    ) -> BranchStatusResult:
+        self._begin(snapshot, "branch status")
+        result = branch_status(self._context, snapshot, baseline)
+        self._end(snapshot, "branch status")
+        return result
+
+    def refs_containing(self, snapshot: Snapshot, commit: str) -> RefsContainingResult:
+        self._begin(snapshot, "refs containing")
+        result = refs_containing(self._context, snapshot, commit)
+        self._end(snapshot, "refs containing")
+        return result
+
+    def ref_changes(self, since: Snapshot, snapshot: Snapshot) -> RefChanges:
+        self._begin(snapshot, "ref changes")
+        result = ref_changes(self._context, since, snapshot)
+        self._end(snapshot, "ref changes")
+        return result
