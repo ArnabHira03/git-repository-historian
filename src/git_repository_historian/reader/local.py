@@ -7,12 +7,14 @@ from pathlib import Path
 
 from git_repository_historian.models import (
     BaselineResult,
+    CommitDetail,
     InspectResult,
     ObjectFormat,
     RefsResult,
     Snapshot,
 )
 from git_repository_historian.reader._baseline import choose_baseline
+from git_repository_historian.reader._commits import CommitStream, parse_detail
 from git_repository_historian.reader._context import RepoContext, open_repository, recheck_access
 from git_repository_historian.reader._refs import (
     CommitCount,
@@ -37,7 +39,7 @@ from git_repository_historian.reader.coverage import with_gaps
 from git_repository_historian.reader.git import GitRunner
 from git_repository_historian.reader.limits import Limits
 
-__all__ = ["CommitCount", "LocalGitReader"]
+__all__ = ["CommitCount", "CommitStream", "LocalGitReader"]
 
 
 class LocalGitReader:
@@ -123,3 +125,21 @@ class LocalGitReader:
         certainty = with_gaps(refs.certainty, *gaps)
         self._end(snapshot, "count commits")
         return CommitCount(count, tips, certainty, refs.warnings)
+
+    def commits(
+        self,
+        snapshot: Snapshot,
+        since: Snapshot | None = None,
+        detail: CommitDetail | str = CommitDetail.FULL,
+    ) -> CommitStream:
+        chosen = parse_detail(detail)
+        return CommitStream(
+            context=self._context,
+            runner=self._runner_for(snapshot),
+            limits=self._limits,
+            snapshot=snapshot,
+            since=since,
+            detail=chosen,
+            begin=lambda: self._begin(snapshot, "commits"),
+            end=lambda: self._end(snapshot, "commits"),
+        )
