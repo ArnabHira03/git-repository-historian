@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import dataclasses
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -15,6 +16,7 @@ from git_repository_historian.models import (
     StreamSummary,
 )
 from git_repository_historian.reader import _commits as commits_module
+from git_repository_historian.reader.git import GitCommand, GitRunner
 from git_repository_historian.reader.local import LocalGitReader
 from tests.conftest import TestRepo
 
@@ -211,3 +213,58 @@ def test_damaged_commit(repo: TestRepo) -> None:
     assert len(set(shas)) == len(shas) == summary.delivered
     assert middle not in shas
     assert summary.certainty.completeness is not Completeness.COMPLETE
+
+
+def test_stream_keeps_no_per_commit_ids(repo: TestRepo) -> None:
+    build(repo)
+    reader = LocalGitReader(repo.path)
+    with reader.commits(reader.snapshot(), detail=CommitDetail.FILES) as stream:
+        list(stream)
+        assert not hasattr(stream, "_seen")
+        assert isinstance(stream._fingerprint, int)
+
+
+def test_fallback_mismatch_delivers_no_duplicates(
+    repo: TestRepo, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    build(repo)
+    expected, _ = read(repo.path, CommitDetail.FULL)
+    first = repo.rev("main~6")
+    object_file(repo, repo.git("rev-parse", f"{first}:src/pkg/deep")).unlink()
+    monkeypatch.setattr(commits_module, "_fingerprint", lambda ids, modulus: -1)
+    found, summary = read(repo.path, CommitDetail.FULL)
+    shas = [c.sha for c in found]
+    assert len(set(shas)) == len(shas) == summary.delivered
+    assert 0 < len(shas) < len(expected)
+    assert shas == [c.sha for c in expected[: len(shas)]]
+    assert summary.last_delivered == shas[-1]
+    assert summary.certainty.completeness is Completeness.UNKNOWN
+    assert any(
+        g.affected == "commits after the last delivered commit" and shas[-1] in g.object_ids
+        for g in summary.certainty.reasons
+    )
+
+
+def test_failed_reads_share_checks(repo: TestRepo, monkeypatch: pytest.MonkeyPatch) -> None:
+    shas = [repo.commit_file(f"d/e/f{n}.txt", f"{n}\n") for n in range(40)]
+    for sha in shas:
+        object_file(repo, repo.git("rev-parse", f"{sha}:d")).unlink()
+    operations: list[str] = []
+    run, stream = GitRunner.run, GitRunner.stream
+
+    def counted_run(self: GitRunner, command: GitCommand, **options: Any) -> Any:
+        operations.append(options["operation"])
+        return run(self, command, **options)
+
+    def counted_stream(self: GitRunner, command: GitCommand, **options: Any) -> Any:
+        operations.append(options["operation"])
+        return stream(self, command, **options)
+
+    monkeypatch.setattr(GitRunner, "run", counted_run)
+    monkeypatch.setattr(GitRunner, "stream", counted_stream)
+    found, summary = read(repo.path, CommitDetail.FILES)
+    assert sorted(c.sha for c in found) == sorted(shas)
+    assert all(c.changes_unknown and has_gap(c, GapCause.MISSING_OBJECT) for c in found)
+    assert summary.certainty.completeness is Completeness.PARTIAL
+    checks = [op for op in operations if op.endswith(("repository check", "object check"))]
+    assert len(checks) <= 4

@@ -24,9 +24,13 @@ from git_repository_historian.models import (
     StreamSummary,
     WarningCode,
 )
-from git_repository_historian.reader._batch import ObjectInfo, batch_check
+from git_repository_historian.reader._batch import ObjectInfo, batch_check, unique_ids
 from git_repository_historian.reader._context import RepoContext
-from git_repository_historian.reader._failures import classify_failure
+from git_repository_historian.reader._failures import (
+    classify_failure,
+    ids_in_stderr,
+    repository_opens,
+)
 from git_repository_historian.reader._git_input import revision_lines
 from git_repository_historian.reader._objects import ObjectData, header_lines, read_objects
 from git_repository_historian.reader._refs import reachable_tips, read_refs
@@ -58,6 +62,8 @@ from git_repository_historian.reader.git import (
     LogChanges,
     cmd_log_commits,
     cmd_rev_list_missing,
+    stderr_reports_damaged_object,
+    stderr_reports_out_of_memory,
 )
 from git_repository_historian.reader.limits import Limits
 from git_repository_historian.reader.log_parser import LogParser
@@ -123,7 +129,8 @@ class CommitStream:
         self._summary: StreamSummary | None = None
         self._excluded: tuple[str, ...] = ()
         self._partial = False
-        self._seen: set[str] = set()
+        self._fingerprint = 0
+        self._modulus = 1 << (4 * self._fmt.hex_length)
         self._unknown: list[Gap] = []
         self._missing_commits: frozenset[str] = frozenset()
         self._failures = 0
@@ -291,17 +298,28 @@ class CommitStream:
             if not isinstance(error, (MissingObjectError, DamagedObjectError)):
                 raise error
             stream.close()
-            yield from self._recover()
+            yield from self._recover(error)
             return
         pending.extend(self._at_boundary(commit) for commit in parser.finish())
         yield from self._deliver(pending)
 
-    def _recover(self) -> Iterator[Commit]:
+    def _recover(self, failure: ReaderError | None = None) -> Iterator[Commit]:
         listed, missing = self._list_commits()
         self._missing_commits = frozenset(missing)
         if missing:
             self._unknown.append(missing_object_gap("history behind missing commits", *missing))
-        ids = [oid for oid in listed if oid not in self._seen]
+        done = self._delivered
+        ids = listed[done:]
+        if done and (
+            len(listed) < done or _fingerprint(listed[:done], self._modulus) != self._fingerprint
+        ):
+            ids = []
+            last = (self._last,) if self._last else ()
+            affected = "commits after the last delivered commit"
+            gap = missing_object_gap(affected, *last)
+            if failure is not None:
+                gap = _object_gap(failure, affected, *last)
+            self._unknown.append(gap)
         for start in range(0, len(ids), BATCH_COMMITS):
             yield from self._deliver(self._recover_batch(ids[start : start + BATCH_COMMITS]))
 
@@ -445,6 +463,7 @@ class CommitStream:
             detail = self._detail
         found: dict[str, Commit] = {}
         failed: dict[str, Gap] = {}
+        failures: list[tuple[str, int | None, bytes]] = []
         start = 0
         while start < len(ids):
             if limited and self._failures >= MAX_FAILURES:
@@ -465,17 +484,46 @@ class CommitStream:
                     found[sha] = single[0]
                     continue
                 self._failures += int(limited)
-                error = classify_failure(
-                    self._runner,
-                    operation=OPERATION,
-                    returncode=code,
-                    stderr=stderr,
-                    fmt=self._fmt,
-                    needed=(sha,),
-                )
-                failed[sha] = _object_gap(error, f"commit {sha}")
+                failures.append((sha, code, stderr))
             start = position + 2
+        failed.update(self._classify(failures))
         return found, failed
+
+    def _classify(self, failures: list[tuple[str, int | None, bytes]]) -> dict[str, Gap]:
+        if not failures:
+            return {}
+        if not repository_opens(self._runner, operation=OPERATION):
+            return {sha: self._classify_one(sha, code, stderr) for sha, code, stderr in failures}
+        wanted: dict[str, list[str]] = {}
+        for sha, _, stderr in failures:
+            if stderr_reports_out_of_memory(stderr) or stderr_reports_damaged_object(stderr):
+                continue
+            wanted[sha] = unique_ids([sha, *ids_in_stderr(stderr, self._fmt)])
+        ids = unique_ids(oid for found in wanted.values() for oid in found)
+        infos: dict[str, ObjectInfo] = {}
+        if ids:
+            infos = batch_check(
+                self._runner, ids, self._fmt, operation=f"{OPERATION}: object check"
+            )
+        result: dict[str, Gap] = {}
+        for sha, code, stderr in failures:
+            missing = [oid for oid in wanted.get(sha, ()) if not infos[oid].present]
+            if missing:
+                result[sha] = missing_object_gap(f"commit {sha}", missing[0])
+            else:
+                result[sha] = self._classify_one(sha, code, stderr)
+        return result
+
+    def _classify_one(self, sha: str, code: int | None, stderr: bytes) -> Gap:
+        error = classify_failure(
+            self._runner,
+            operation=OPERATION,
+            returncode=code,
+            stderr=stderr,
+            fmt=self._fmt,
+            needed=(sha,),
+        )
+        return _object_gap(error, f"commit {sha}")
 
     def _log(
         self, ids: list[str], changes: LogChanges, detail: CommitDetail
@@ -536,7 +584,7 @@ class CommitStream:
         for commit in batch:
             done = self._complete(commit, infos)
             self._gaps.extend(done.gaps)
-            self._seen.add(done.sha)
+            self._fingerprint = (self._fingerprint + int(done.sha, 16)) % self._modulus
             self._delivered += 1
             self._last = done.sha
             yield done
@@ -605,6 +653,10 @@ def _check_ids(commit: Commit, fmt: ObjectFormat) -> list[str]:
         if blob is not None:
             ids.append(blob)
     return ids
+
+
+def _fingerprint(ids: list[str], modulus: int) -> int:
+    return sum(int(oid, 16) for oid in ids) % modulus
 
 
 def _object_gap(error: ReaderError, affected: str, *object_ids: str) -> Gap:
