@@ -102,7 +102,7 @@ def _oid(raw: bytes, fmt: ObjectFormat) -> str | None:
     return raw.decode("ascii")
 
 
-def _name(raw: bytes, warnings: list[ReaderWarning]) -> str:
+def _name(raw: bytes, warnings: list[ReaderWarning]) -> tuple[str, bytes | None]:
     text, altered = decode_text(raw)
     if altered:
         warnings.append(
@@ -111,7 +111,7 @@ def _name(raw: bytes, warnings: list[ReaderWarning]) -> str:
                 f"reference name is not valid UTF-8 and was decoded with replacement: {text}",
             )
         )
-    return text
+    return text, raw if altered else None
 
 
 def parse_listing(
@@ -132,19 +132,21 @@ def parse_listing(
             replace_refs = True
             continue
         oid = _oid(oid_raw, fmt)
-        symref = _name(symref_raw, warnings) if symref_raw else None
+        symref, symref_kept = _name(symref_raw, warnings) if symref_raw else (None, None)
         if name_raw == b"HEAD":
-            head = HeadState(oid, symref, detached=symref is None and oid is not None)
+            detached = symref is None and oid is not None
+            head = HeadState(oid, symref, detached, symref_kept)
             if oid is not None:
-                positions.append(RefPosition("HEAD", RefKind.HEAD, oid, symref))
+                positions.append(RefPosition("HEAD", RefKind.HEAD, oid, symref, None, symref_kept))
             continue
         kind = next((k for prefix, k in KEPT_PREFIXES if name_raw.startswith(prefix)), None)
         if kind is None:
             continue
-        positions.append(RefPosition(_name(name_raw, warnings), kind, oid, symref))
+        name, name_kept = _name(name_raw, warnings)
+        positions.append(RefPosition(name, kind, oid, symref, name_kept, symref_kept))
     if head is None:
-        symbolic = _name(raw.head_symbolic, warnings) if raw.head_symbolic else None
-        head = HeadState(None, symbolic, detached=False)
+        symbolic, kept = _name(raw.head_symbolic, warnings) if raw.head_symbolic else (None, None)
+        head = HeadState(None, symbolic, False, kept)
     return head, tuple(positions), replace_refs, tuple(warnings)
 
 

@@ -271,6 +271,19 @@ def test_time_zones_and_mailmap(repo: TestRepo) -> None:
     assert commit.committer.mapped == commit.committer.raw
 
 
+@pytest.mark.parametrize("zone", ["+051800", "-051800", "+9999", "+99999999"])
+def test_unusable_time_zone_is_read_as_utc(repo: TestRepo, zone: str) -> None:
+    tree = repo.git("mktree", input="")
+    person = f"A <a@example.com> 1313584730 {zone}"
+    raw = f"tree {tree}\nauthor {person}\ncommitter {person}\n\nodd zone\n"
+    sha = repo.git("hash-object", "-t", "commit", "-w", "--stdin", "--literally", input=raw)
+    repo.git("update-ref", "refs/heads/main", sha)
+    (commit,) = parse(log_bytes(repo))
+    assert commit.sha == sha
+    assert commit.author.when.timestamp() == 1313584730
+    assert commit.author.when.utcoffset() == timedelta(0)
+
+
 def test_files_detail(repo: TestRepo) -> None:
     text = "".join(f"line {n}\n" for n in range(20))
     repo.write("same.txt", text + "same\n")

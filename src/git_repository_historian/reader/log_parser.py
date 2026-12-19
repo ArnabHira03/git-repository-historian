@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta, timezone
+from datetime import datetime
 from enum import Enum
 from typing import NoReturn
 
@@ -29,6 +29,7 @@ from git_repository_historian.models import (
 )
 from git_repository_historian.reader._git_commands import RENAME_LIMIT
 from git_repository_historian.reader._refs import build_message
+from git_repository_historian.reader.dates import read_date
 from git_repository_historian.reader.errors import ParseError
 from git_repository_historian.reader.limits import Limits
 
@@ -56,8 +57,6 @@ PAIRED = frozenset({"R", "C"})
 MODE = re.compile(rb"[0-7]{6}")
 STATUS = re.compile(rb"([A-Z])([0-9]{0,3})")
 COUNT = re.compile(rb"[0-9]+")
-EPOCH = re.compile(rb"-?[0-9]{1,20}")
-ZONE = re.compile(rb"[+-][0-9]{4}")
 LineCounts = tuple[int | None, int | None]
 
 
@@ -347,19 +346,10 @@ class LogParser:
 
     def _when(self, raw: bytes) -> datetime:
         parts = raw.split(b" ")
-        if len(parts) != 2 or EPOCH.fullmatch(parts[0]) is None or ZONE.fullmatch(parts[1]) is None:
+        date = read_date(parts[0], parts[1]) if len(parts) == 2 else None
+        if date is None:
             self._fail("commit date from Git is malformed")
-        zone = parts[1]
-        minutes = int(zone[1:3]) * 60 + int(zone[3:5])
-        offset = timedelta(minutes=-minutes if zone[:1] == b"-" else minutes)
-        try:
-            tz = timezone(offset)
-        except ValueError:
-            tz = UTC
-        try:
-            return datetime.fromtimestamp(int(parts[0]), tz)
-        except (OverflowError, OSError, ValueError):
-            self._fail("commit date from Git is out of range")
+        return date
 
     def _identity(self, name: bytes, email: bytes) -> Identity:
         name_text, name_altered = decode_text(name)
