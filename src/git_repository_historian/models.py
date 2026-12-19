@@ -557,6 +557,22 @@ class PatchResult:
     warnings: tuple[ReaderWarning, ...] = ()
 
 
+class PatchSkip(StrEnum):
+    MERGE = "merge"
+    UNREADABLE = "unreadable"
+
+
+@dataclass(frozen=True, slots=True)
+class PatchEntry:
+    commit: str
+    result: PatchResult | None
+    skipped: PatchSkip | None = None
+
+    def __post_init__(self) -> None:
+        if (self.result is None) is (self.skipped is None):
+            raise ValueError("PatchEntry needs either a result or a reason for skipping")
+
+
 @dataclass(frozen=True, slots=True)
 class CandidatePath:
     path: RepoPath

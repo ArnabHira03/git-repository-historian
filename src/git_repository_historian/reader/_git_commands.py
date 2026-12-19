@@ -406,6 +406,20 @@ def cmd_diff_tree_patches_stdin() -> GitCommand:
     return _command("diff_tree_patches_stdin", "diff-tree", args, stdin=StdinKind.OBJECT_IDS)
 
 
+def cmd_diff_tree_bulk(*, patch: bool) -> GitCommand:
+    shape = ("-p", "--full-index", *PATCH_SHAPE) if patch else ("-z", "--raw")
+    args: list[Arg] = [
+        "--stdin",
+        "--always",
+        "--root",
+        "-r",
+        *shape,
+        *DIFF_SAFETY,
+        *RENAME_OPTIONS[RenameMode.DETECT],
+    ]
+    return _command("diff_tree_bulk", "diff-tree", args, stdin=StdinKind.OBJECT_IDS)
+
+
 def cmd_patch_id(mode: PatchIdMode) -> GitCommand:
     return _command(
         "patch_id", "patch-id", (f"--{PatchIdMode(mode).value}",), stdin=StdinKind.PATCH
@@ -550,6 +564,7 @@ TEMPLATES = (
     cmd_diff_tree_patch,
     cmd_diff_tree_candidate,
     cmd_diff_tree_patches_stdin,
+    cmd_diff_tree_bulk,
     cmd_patch_id,
     cmd_log_file_history,
     cmd_log_line_history,
