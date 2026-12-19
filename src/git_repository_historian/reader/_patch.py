@@ -76,7 +76,7 @@ def _selected(change: FileChange, wanted: list[bytes]) -> bool:
     return False
 
 
-def _blobs(change: FileChange) -> list[str]:
+def change_blobs(change: FileChange) -> list[str]:
     found: list[str] = []
     for oid, mode in (
         (change.old_object, change.old_mode),
@@ -131,7 +131,7 @@ def _merge(change: FileChange, parts: list[ParsedFilePatch]) -> FilePatch:
     )
 
 
-class _Matcher:
+class PatchMatcher:
     def __init__(self, expected: list[FileChange], skipped: set[Key]) -> None:
         self._expected = expected
         self._skipped = skipped
@@ -177,11 +177,45 @@ class _Matcher:
         self._flush()
 
 
-def _object_gap(error: MissingObjectError | DamagedObjectError, commit: str) -> Gap:
+def object_gap(error: MissingObjectError | DamagedObjectError, commit: str) -> Gap:
     ids = (error.object_id,) if error.object_id else (commit,)
     if isinstance(error, MissingObjectError):
         return missing_object_gap(OPERATION, *ids)
     return damaged_object_gap(OPERATION, *ids)
+
+
+def finish_patch(
+    parser: PatchParser,
+    matcher: PatchMatcher,
+    expected: Sequence[FileChange],
+    truncation: LimitRecord | None,
+) -> LimitRecord | None:
+    if truncation is None:
+        for parsed in parser.finish():
+            matcher.add(parsed)
+        truncation = parser.request_truncation
+    matcher.finish()
+    if truncation is None and matcher.reached != len(expected):
+        raise ParseError("patch output does not match the changed files", operation=OPERATION)
+    return truncation
+
+
+def matched_files(
+    expected: Sequence[FileChange], matcher: PatchMatcher, truncation: LimitRecord | None
+) -> list[FilePatch]:
+    cut = [
+        FilePatch(change, False, (), b"", truncation=truncation)
+        for change in expected[matcher.reached :]
+    ]
+    return [*matcher.found, *cut]
+
+
+def truncation_gaps(matcher: PatchMatcher, truncation: LimitRecord | None) -> list[Gap]:
+    gaps = [] if truncation is None else [limit_gap(truncation)]
+    for found in matcher.found:
+        if found.truncation is not None and found.truncation != truncation:
+            gaps.append(limit_gap(found.truncation))
+    return gaps
 
 
 def _list_changes(
@@ -222,7 +256,7 @@ def read_patch(
         )[commit]
         parents = _repo_state.commit_parents(item, operation=OPERATION)
     except (MissingObjectError, DamagedObjectError) as error:
-        return PatchResult(commit, None, parent, (), unknown(_object_gap(error, commit)))
+        return PatchResult(commit, None, parent, (), unknown(object_gap(error, commit)))
     number = _check_parent(parent, len(parents))
     parent_id = parents[number - 1] if parents else None
 
@@ -243,14 +277,14 @@ def read_patch(
     try:
         listed = _list_changes(context, commit, parent_id, renames, needed)
     except DamagedObjectError as error:
-        return PatchResult(commit, parent_id, number, (), unknown(_object_gap(error, commit)))
+        return PatchResult(commit, parent_id, number, (), unknown(object_gap(error, commit)))
     except MissingObjectError as error:
         renames = RenameMode.EXACT
         try:
             listed = _list_changes(context, commit, parent_id, renames, needed)
         except (MissingObjectError, DamagedObjectError) as retry:
-            return PatchResult(commit, parent_id, number, (), unknown(_object_gap(retry, commit)))
-        gaps.append(_object_gap(error, commit))
+            return PatchResult(commit, parent_id, number, (), unknown(object_gap(retry, commit)))
+        gaps.append(object_gap(error, commit))
         warnings.append(
             ReaderWarning(
                 WarningCode.RENAME_DETECTION_REDUCED,
@@ -261,11 +295,11 @@ def read_patch(
     if wanted is not None:
         changes = [change for change in changes if _selected(change, wanted)]
 
-    blob_ids = [oid for change in changes for oid in _blobs(change)]
+    blob_ids = [oid for change in changes for oid in change_blobs(change)]
     infos = batch_check(runner, blob_ids, fmt, operation=OPERATION)
     patches: dict[int, FilePatch] = {}
     for index, change in enumerate(changes):
-        blobs = _blobs(change)
+        blobs = change_blobs(change)
         missing = [oid for oid in blobs if not infos[oid].present]
         if missing:
             patches[index] = FilePatch(change, False, (), b"", content_missing=True)
@@ -298,7 +332,7 @@ def read_patch(
         else:
             calls = _pathspec_calls(expected)
         parser = PatchParser(fmt, context.limits, operation=OPERATION)
-        matcher = _Matcher(expected, skipped)
+        matcher = PatchMatcher(expected, skipped)
         for spec in calls:
             command = cmd_diff_tree_patch(commit, parent_id, paths=spec, renames=renames)
             with runner.stream(command, operation=OPERATION) as stream:
@@ -322,23 +356,12 @@ def read_patch(
                     fmt=fmt,
                     needed=needed,
                 )
-        if truncation is None:
-            for parsed in parser.finish():
-                matcher.add(parsed)
-            truncation = parser.request_truncation
-        matcher.finish()
-        if truncation is None and matcher.reached != len(expected):
-            raise ParseError("patch output does not match the changed files", operation=OPERATION)
-        for position, index in enumerate(remaining):
-            if position < matcher.reached:
-                patches[index] = matcher.found[position]
-            else:
-                patches[index] = FilePatch(changes[index], False, (), b"", truncation=truncation)
-        if truncation is not None:
-            gaps.append(limit_gap(truncation))
-        for found in matcher.found:
-            if found.truncation is not None and found.truncation != truncation:
-                gaps.append(limit_gap(found.truncation))
+        truncation = finish_patch(parser, matcher, expected, truncation)
+        for index, found in zip(
+            remaining, matched_files(expected, matcher, truncation), strict=True
+        ):
+            patches[index] = found
+        gaps.extend(truncation_gaps(matcher, truncation))
 
     files = tuple(patches[index] for index in range(len(changes)))
     return PatchResult(

@@ -341,7 +341,7 @@ def test_stream_rules(repo: TestRepo, opened: Open) -> None:
 
 def test_public_surface() -> None:
     public = {name for name in dir(RedactingReader) if not name.startswith("_")}
-    operations = {"commits", "patch", "ref_changes", "refs", "snapshot"}
+    operations = {"commits", "patch", "patches", "ref_changes", "refs", "renew", "snapshot"}
     assert public == operations | {"policy_version", "repository_id"}
 
 

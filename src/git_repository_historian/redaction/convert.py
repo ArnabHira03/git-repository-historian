@@ -19,6 +19,7 @@ from git_repository_historian.models import (
     Identity,
     LimitRecord,
     Message,
+    PatchEntry,
     PatchLine,
     PatchResult,
     Person,
@@ -50,6 +51,7 @@ from git_repository_historian.redaction.models import (
     RedactedHunk,
     RedactedIdentity,
     RedactedLimit,
+    RedactedPatchEntry,
     RedactedPatchLine,
     RedactedPatchResult,
     RedactedPerson,
@@ -283,6 +285,15 @@ class Converter:
             truncation=truncation,
             warnings=warnings,
             certainty=self._certainty(result.certainty),
+        )
+
+    def patch_entry(self, entry: PatchEntry) -> RedactedPatchEntry:
+        return RedactedPatchEntry(
+            seal=SEAL,
+            policy_version=self._cleaner.version,
+            commit=entry.commit,
+            result=None if entry.result is None else self.patch(entry.result),
+            skipped=entry.skipped,
         )
 
     def _note(self, reason: WithholdReason | None, field: str) -> None:

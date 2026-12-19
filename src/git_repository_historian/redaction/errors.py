@@ -44,6 +44,11 @@ class UnexpectedFailureError(RedactionError):
         self.kind = kind
 
 
+class RestoreError(RedactionError):
+    def __init__(self) -> None:
+        super().__init__("a saved value is damaged")
+
+
 class KeyStoreError(RedactionError):
     pass
 

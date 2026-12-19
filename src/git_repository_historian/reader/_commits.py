@@ -436,7 +436,7 @@ class CommitStream:
                 self._runner, outside, self._fmt, keep=COMMIT_HEADER_BYTES, operation=OPERATION
             )
             for oid, item in objects.items():
-                trees[oid] = _tree_of(item, self._fmt)
+                trees[oid] = tree_of(item, self._fmt)
         wanted = [t for t in trees.values() if t is not None]
         infos = batch_check(self._runner, wanted, self._fmt, operation=OPERATION)
         readable: list[str] = []
@@ -668,7 +668,7 @@ def _object_gap(error: ReaderError, affected: str, *object_ids: str) -> Gap:
     raise error
 
 
-def _tree_of(item: ObjectData, fmt: ObjectFormat) -> str | None:
+def tree_of(item: ObjectData, fmt: ObjectFormat) -> str | None:
     if item.type is not ObjectType.COMMIT:
         return None
     parsed = header_lines(item.data)

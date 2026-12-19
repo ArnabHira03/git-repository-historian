@@ -17,6 +17,7 @@ from git_repository_historian.models import (
     ObjectFormat,
     ObjectType,
     PatchLineKind,
+    PatchSkip,
     RefChangeKind,
     RefKind,
     RenameDetection,
@@ -378,6 +379,14 @@ class RedactedPatchResult(LocalRecord):
     certainty: RedactedCertainty
     truncation: RedactedLimit | None = None
     warnings: tuple[RedactedWarning, ...] = ()
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RedactedPatchEntry(LocalRecord):
+    policy_version: str
+    commit: str
+    result: RedactedPatchResult | None
+    skipped: PatchSkip | None = None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

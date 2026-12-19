@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import dataclasses
 import os
-from collections.abc import Iterable, Sequence
+from collections.abc import Generator, Iterable, Sequence
 from pathlib import Path
 
 from git_repository_historian.models import (
@@ -18,6 +18,7 @@ from git_repository_historian.models import (
     LandedEvidence,
     LineHistoryResult,
     ObjectFormat,
+    PatchEntry,
     PatchResult,
     RefChanges,
     RefsContainingResult,
@@ -34,6 +35,7 @@ from git_repository_historian.reader._files import file_at
 from git_repository_historian.reader._landed import landed_evidence
 from git_repository_historian.reader._line_history import line_history
 from git_repository_historian.reader._patch import read_patch
+from git_repository_historian.reader._patches import read_patches
 from git_repository_historian.reader._paths import paths_at
 from git_repository_historian.reader._ref_changes import ref_changes
 from git_repository_historian.reader._refs import (
@@ -55,7 +57,9 @@ from git_repository_historian.reader._snapshot import (
     check_snapshot,
     take_snapshot,
 )
+from git_repository_historian.reader.arguments import check_object_id
 from git_repository_historian.reader.coverage import with_gaps
+from git_repository_historian.reader.errors import RequestError
 from git_repository_historian.reader.git import GitRunner
 from git_repository_historian.reader.limits import Limits
 
@@ -199,6 +203,21 @@ class LocalGitReader:
         result = read_patch(self._context, snapshot, revision, parent, paths)
         self._end(snapshot, "patch")
         return result
+
+    def patches(
+        self, snapshot: Snapshot, commits: Sequence[str]
+    ) -> Generator[PatchEntry, None, None]:
+        operation = "patches"
+        if isinstance(commits, (str, bytes)):
+            raise RequestError("commits must be a sequence", operation=operation)
+        wanted = [check_object_id(commit, self.object_format) for commit in commits]
+        self._begin(snapshot, operation)
+
+        def read() -> Generator[PatchEntry, None, None]:
+            yield from read_patches(self._context, snapshot, wanted)
+            self._end(snapshot, operation)
+
+        return read()
 
     def file_at(self, snapshot: Snapshot, path: str | bytes, revision: str) -> FileContent:
         self._begin(snapshot, "file at")
