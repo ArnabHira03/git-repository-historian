@@ -117,6 +117,15 @@ def test_name_with_removals_needs_a_fingerprint() -> None:
         )
 
 
+def test_altered_name_stays_visible_with_a_fingerprint() -> None:
+    with pytest.raises(ValueError, match="fingerprint"):
+        SafeName(seal=SEAL, identifier=IdentifierType.PATH, text="caf\ufffd", altered=True)
+    name = SafeName(
+        seal=SEAL, identifier=IdentifierType.PATH, text="caf\ufffd", fingerprint="a", altered=True
+    )
+    assert not name.hidden
+
+
 def test_visible_name_may_contain_the_marker_text() -> None:
     name = SafeName(seal=SEAL, identifier=IdentifierType.PATH, text=f"docs/{MARKER}.md")
     assert not name.hidden

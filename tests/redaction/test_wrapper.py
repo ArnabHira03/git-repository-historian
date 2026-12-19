@@ -54,14 +54,6 @@ def token(letter: str) -> str:
     return "ghp_" + letter * 6 + ALNUM[:30]
 
 
-@pytest.fixture
-def opened(repo: TestRepo, tmp_path: Path) -> Open:
-    def factory(**options: Any) -> RedactingReader:
-        return RedactingReader(repo.path, key_folder=tmp_path / "keys", **options)
-
-    return factory
-
-
 def read(
     reader: RedactingReader, **options: Any
 ) -> tuple[list[RedactedCommit], RedactedStreamSummary]:
@@ -349,7 +341,8 @@ def test_stream_rules(repo: TestRepo, opened: Open) -> None:
 
 def test_public_surface() -> None:
     public = {name for name in dir(RedactingReader) if not name.startswith("_")}
-    assert public == {"commits", "policy_version", "refs", "repository_id", "snapshot"}
+    operations = {"commits", "patch", "ref_changes", "refs", "snapshot"}
+    assert public == operations | {"policy_version", "repository_id"}
 
 
 def test_raw_snapshot_is_refused(repo: TestRepo, opened: Open) -> None:
@@ -362,6 +355,9 @@ def test_raw_snapshot_is_refused(repo: TestRepo, opened: Open) -> None:
         lambda: reader.commits(raw),
         lambda: reader.commits(snapshot, raw),
         lambda: reader.commits(snapshot, detail="everything"),
+        lambda: reader.ref_changes(raw, snapshot),
+        lambda: reader.ref_changes(snapshot, raw),
+        lambda: reader.patch(raw, "HEAD"),
     ):
         with pytest.raises(RedactedReadError) as caught:
             call()
@@ -455,6 +451,9 @@ def test_no_network_use(repo: TestRepo, opened: Open, monkeypatch: pytest.Monkey
     monkeypatch.setattr(socket, "getaddrinfo", refuse)
     repo.commit_file("a", "a\n", f"{token('A')} postgres://admin:{ALNUM[:20]}@db.example.com/x")
     reader = opened()
-    reader.refs(reader.snapshot())
+    snapshot = reader.snapshot()
+    reader.refs(snapshot)
+    reader.ref_changes(snapshot, snapshot)
+    reader.patch(snapshot, "HEAD")
     read(reader)
     assert attempts == []

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from pathlib import Path
 from types import TracebackType
 from typing import TypeVar
@@ -18,11 +18,18 @@ from git_repository_historian.redaction.errors import (
     UnexpectedFailureError,
 )
 from git_repository_historian.redaction.fingerprints import KeyStore
+from git_repository_historian.redaction.lookup import find_paths
 from git_repository_historian.redaction.models import (
+    IdentifierType,
+    LookupFailure,
     RedactedCommit,
+    RedactedPatchResult,
+    RedactedRefChanges,
     RedactedRefsResult,
     RedactedSnapshot,
     RedactedStreamSummary,
+    SafeName,
+    contains_marker,
 )
 from git_repository_historian.redaction.policy import DRAFT_POLICY_VERSION, RedactionLimits
 
@@ -138,7 +145,7 @@ class RedactingReader:
         _check_snapshot(snapshot, "refs")
 
         def read() -> RedactedRefsResult:
-            stand_ins = StandIns()
+            stand_ins = StandIns(self._cleaner, snapshot)
             result = self._reader.refs(stand_ins.snapshot(snapshot))
             return Converter(self._cleaner, stand_ins.names).refs(result)
 
@@ -155,7 +162,8 @@ class RedactingReader:
             _check_snapshot(since, "commits")
 
         def open_stream() -> RedactedCommitStream:
-            stand_ins = StandIns()
+            known = (snapshot,) if since is None else (since, snapshot)
+            stand_ins = StandIns(self._cleaner, *known)
             current = stand_ins.snapshot(snapshot)
             earlier = None if since is None else stand_ins.snapshot(since)
             stream = self._reader.commits(current, earlier, detail)
@@ -163,7 +171,65 @@ class RedactingReader:
 
         return _safely(open_stream)
 
+    def ref_changes(
+        self, since: RedactedSnapshot, snapshot: RedactedSnapshot
+    ) -> RedactedRefChanges:
+        _check_snapshot(since, "ref changes")
+        _check_snapshot(snapshot, "ref changes")
+
+        def read() -> RedactedRefChanges:
+            stand_ins = StandIns(self._cleaner, since, snapshot)
+            result = self._reader.ref_changes(
+                stand_ins.snapshot(since), stand_ins.snapshot(snapshot)
+            )
+            return Converter(self._cleaner, stand_ins.names).ref_changes(result)
+
+        return _safely(read)
+
+    def patch(
+        self,
+        snapshot: RedactedSnapshot,
+        revision: str,
+        parent: int = 1,
+        paths: Sequence[str | SafeName] | None = None,
+    ) -> RedactedPatchResult | LookupFailure:
+        _check_snapshot(snapshot, "patch")
+        _check_revision(revision, "patch")
+        chosen = None if paths is None else _checked_paths(paths, "patch")
+
+        def read() -> RedactedPatchResult | LookupFailure:
+            stand_ins = StandIns(self._cleaner, snapshot)
+            current = stand_ins.snapshot(snapshot)
+            commit = revision
+            wanted: list[str | bytes] | None = None
+            if chosen is not None:
+                found = find_paths(self._reader, self._cleaner, current, revision, chosen)
+                if isinstance(found, LookupFailure):
+                    return found
+                commit, wanted = found.revision, list(found.paths)
+            result = self._reader.patch(current, commit, parent, wanted)
+            return Converter(self._cleaner, stand_ins.names).patch(result)
+
+        return _safely(read)
+
 
 def _check_snapshot(snapshot: RedactedSnapshot, operation: str) -> None:
     if not isinstance(snapshot, RedactedSnapshot):
         raise RedactedReadError(FailureClass.REQUEST, operation=operation)
+
+
+def _check_revision(revision: str, operation: str) -> None:
+    if not isinstance(revision, str) or contains_marker(revision):
+        raise RedactedReadError(FailureClass.REQUEST, operation=operation)
+
+
+def _checked_paths(paths: Sequence[str | SafeName], operation: str) -> tuple[str | SafeName, ...]:
+    if isinstance(paths, (list, tuple)) and all(map(_is_usable_path, paths)):
+        return tuple(paths)
+    raise RedactedReadError(FailureClass.REQUEST, operation=operation)
+
+
+def _is_usable_path(path: object) -> bool:
+    if isinstance(path, SafeName):
+        return path.identifier is IdentifierType.PATH
+    return isinstance(path, str) and not contains_marker(path)

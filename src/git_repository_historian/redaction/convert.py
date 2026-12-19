@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter, OrderedDict
-from collections.abc import Hashable, Iterable, Mapping
+from collections.abc import Hashable, Iterable, Iterator, Mapping
 from dataclasses import replace
 from typing import Final, Generic, TypeVar
 
@@ -11,14 +11,21 @@ from git_repository_historian.models import (
     Commit,
     Completeness,
     FileChange,
+    FilePatch,
     Gap,
+    HeadChange,
     HeadState,
+    Hunk,
     Identity,
     LimitRecord,
     Message,
+    PatchLine,
+    PatchResult,
     Person,
     ReaderWarning,
     Ref,
+    RefChange,
+    RefChanges,
     RefPosition,
     RefsResult,
     RepoPath,
@@ -26,7 +33,7 @@ from git_repository_historian.models import (
     StreamSummary,
     original_bytes,
 )
-from git_repository_historian.redaction.engine import CleanText, Redactor
+from git_repository_historian.redaction.engine import CleanHunk, CleanText, Redactor
 from git_repository_historian.redaction.fingerprints import Fingerprinter, ref_identifier
 from git_repository_historian.redaction.models import (
     MARKER,
@@ -36,12 +43,19 @@ from git_repository_historian.redaction.models import (
     RedactedCertainty,
     RedactedCommit,
     RedactedFileChange,
+    RedactedFilePatch,
     RedactedGap,
+    RedactedHeadChange,
     RedactedHeadState,
+    RedactedHunk,
     RedactedIdentity,
     RedactedLimit,
+    RedactedPatchLine,
+    RedactedPatchResult,
     RedactedPerson,
     RedactedRef,
+    RedactedRefChange,
+    RedactedRefChanges,
     RedactedRefPosition,
     RedactedRefsResult,
     RedactedSnapshot,
@@ -112,17 +126,32 @@ class Cleaner:
                 self._names.put(key, found)
         return found
 
+    def fingerprint(self, identifier: IdentifierType, raw: bytes) -> str:
+        return self._fingerprinter.fingerprint(identifier, raw)
+
+    def patch_deadline(self) -> float:
+        return self._redactor.patch_deadline()
+
+    def file(self, patch: FilePatch, deadline: float) -> list[CleanHunk]:
+        return self._redactor.redact_file(patch, deadline=deadline)
+
     def _clean_name(
         self, identifier: IdentifierType, text: str, raw: bytes, altered: bool
     ) -> SafeName:
         clean = self._redactor.redact_text(text, "name")
         if not clean.removals and clean.withheld is None and not contains_marker(text):
-            return SafeName(seal=SEAL, identifier=identifier, text=text, altered=altered)
+            return SafeName(
+                seal=SEAL,
+                identifier=identifier,
+                text=text,
+                fingerprint=self.fingerprint(identifier, raw) if altered else None,
+                altered=altered,
+            )
         return SafeName(
             seal=SEAL,
             identifier=identifier,
             text=MARKER,
-            fingerprint=self._fingerprinter.fingerprint(identifier, raw),
+            fingerprint=self.fingerprint(identifier, raw),
             removals=clean.removals,
             altered=altered,
             withheld=clean.withheld,
@@ -221,17 +250,54 @@ class Converter:
             certainty=self._certainty(summary.certainty),
         )
 
+    def ref_changes(self, result: RefChanges) -> RedactedRefChanges:
+        changes = tuple([self._ref_change(change) for change in result.changes])
+        head_change = self._head_change(result.head_change)
+        warnings = self._warnings(result.warnings)
+        return RedactedRefChanges(
+            seal=SEAL,
+            policy_version=self._cleaner.version,
+            changes=changes,
+            head_change=head_change,
+            newly_reachable=result.newly_reachable,
+            newly_unreachable=result.newly_unreachable,
+            full_read_required=result.full_read_required,
+            mailmap_changed=result.mailmap_changed,
+            warnings=warnings,
+            certainty=self._certainty(result.certainty),
+        )
+
+    def patch(self, result: PatchResult) -> RedactedPatchResult:
+        deadline = self._cleaner.patch_deadline()
+        files = tuple([self._file(file, deadline) for file in result.files])
+        truncation = self._limit(result.truncation)
+        warnings = self._warnings(result.warnings)
+        return RedactedPatchResult(
+            seal=SEAL,
+            policy_version=self._cleaner.version,
+            commit=result.commit,
+            parent=result.parent,
+            parent_number=result.parent_number,
+            files=files,
+            truncation=truncation,
+            warnings=warnings,
+            certainty=self._certainty(result.certainty),
+        )
+
     def _note(self, reason: WithholdReason | None, field: str) -> None:
         if reason is not None and reason.is_failure:
             self._failures[reason, field] += 1
 
-    def _wrap(self, clean: CleanText, field: str, *, altered: bool = False) -> RedactedText:
+    def _wrap(self, clean: CleanText, field: str) -> RedactedText:
         self._note(clean.withheld, field)
+        return self._text(clean)
+
+    def _text(self, clean: CleanText) -> RedactedText:
         return RedactedText(
             seal=SEAL,
             text=clean.text,
             removals=clean.removals,
-            altered=altered or clean.altered,
+            altered=clean.altered,
             withheld=clean.withheld,
         )
 
@@ -307,6 +373,21 @@ class Converter:
             ),
         )
 
+    def _ref_change(self, change: RefChange) -> RedactedRefChange:
+        return RedactedRefChange(
+            seal=SEAL,
+            name=self._ref_name(change.name, change.name_raw),
+            kind=change.kind,
+            change=change.change,
+            old_target=change.old_target,
+            new_target=change.new_target,
+        )
+
+    def _head_change(self, change: HeadChange | None) -> RedactedHeadChange | None:
+        if change is None:
+            return None
+        return RedactedHeadChange(seal=SEAL, old=self._head(change.old), new=self._head(change.new))
+
     def _ref(self, ref: Ref, name: SafeName, target: SafeName | None) -> RedactedRef:
         return RedactedRef(
             seal=SEAL,
@@ -361,6 +442,45 @@ class Converter:
             line_counts_missing=change.line_counts_missing,
         )
 
+    def _file(self, file: FilePatch, deadline: float) -> RedactedFilePatch:
+        cleaned = self._cleaner.file(file, deadline)
+        return RedactedFilePatch(
+            seal=SEAL,
+            change=self._change(file.change),
+            binary=file.binary,
+            hunks=tuple(
+                [self._hunk(hunk, clean) for hunk, clean in zip(file.hunks, cleaned, strict=True)]
+            ),
+            truncation=self._limit(file.truncation),
+            content_missing=file.content_missing,
+            too_large=file.too_large,
+        )
+
+    def _hunk(self, hunk: Hunk, clean: CleanHunk) -> RedactedHunk:
+        self._note(clean.withheld, "hunk")
+        if clean.withheld is None:
+            self._note(clean.section.withheld, "section")
+        return RedactedHunk(
+            seal=SEAL,
+            old_start=hunk.old_start,
+            old_count=hunk.old_count,
+            new_start=hunk.new_start,
+            new_count=hunk.new_count,
+            section=self._text(clean.section),
+            lines=tuple(
+                [self._line(line, text) for line, text in zip(hunk.lines, clean.lines, strict=True)]
+            ),
+        )
+
+    def _line(self, line: PatchLine, clean: CleanText) -> RedactedPatchLine:
+        return RedactedPatchLine(
+            seal=SEAL,
+            kind=line.kind,
+            content=self._text(clean),
+            old_number=line.old_number,
+            new_number=line.new_number,
+        )
+
     def _limit(self, limit: LimitRecord | None) -> RedactedLimit | None:
         if limit is None:
             return None
@@ -412,10 +532,31 @@ class Converter:
         )
 
 
+def _names_in(snapshot: RedactedSnapshot) -> Iterator[SafeName]:
+    if snapshot.head.symbolic_target is not None:
+        yield snapshot.head.symbolic_target
+    for position in snapshot.refs:
+        yield position.name
+        if position.symbolic_target is not None:
+            yield position.symbolic_target
+
+
 class StandIns:
-    def __init__(self) -> None:
+    def __init__(self, cleaner: Cleaner, *snapshots: RedactedSnapshot) -> None:
+        self._cleaner = cleaner
+        self._texts: dict[tuple[IdentifierType, str], str] = {}
         self.names: dict[str, SafeName] = {}
-        self._texts: dict[SafeName, str] = {}
+        for snapshot in snapshots:
+            for name in _names_in(snapshot):
+                self._add(name)
+
+    def _add(self, name: SafeName) -> None:
+        if name.fingerprint is None:
+            return
+        key = (name.identifier, name.fingerprint)
+        text = self._texts.setdefault(key, f"<hidden name {len(self._texts) + 1}>")
+        if text not in self.names or name.hidden:
+            self.names[text] = name
 
     def snapshot(self, snapshot: RedactedSnapshot) -> Snapshot:
         head = snapshot.head
@@ -439,11 +580,9 @@ class StandIns:
         return None if name is None else self._text(name)
 
     def _text(self, name: SafeName) -> str:
-        if not name.hidden and not name.altered:
+        if not self._texts:
             return name.text
-        text = self._texts.get(name)
-        if text is None:
-            text = f"<hidden name {len(self._texts) + 1}>"
-            self._texts[name] = text
-            self.names[text] = name
-        return text
+        fingerprint = name.fingerprint or self._cleaner.fingerprint(
+            name.identifier, name.text.encode()
+        )
+        return self._texts.get((name.identifier, fingerprint), name.text)

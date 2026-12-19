@@ -73,6 +73,13 @@ _FAILURES: Final = frozenset(
 )
 
 
+class LookupFailureReason(StrEnum):
+    COMMIT_MISSING = "commit_missing"
+    FOLDER_DATA_MISSING = "folder_data_missing"
+    LIMIT_REACHED = "limit_reached"
+    NO_MATCH = "no_match"
+
+
 class IdentifierType(StrEnum):
     PATH = "path"
     BRANCH = "branch"
@@ -145,14 +152,23 @@ class SafeName(LocalRecord):
 
     def __post_init__(self, seal: object) -> None:
         LocalRecord.__post_init__(self, seal)
-        if self.hidden and self.text != MARKER:
-            raise ValueError("a hidden name must be the marker")
+        if self.fingerprint is None and (self.hidden or self.altered):
+            raise ValueError("a hidden or altered name needs a fingerprint")
+        if self.fingerprint is not None and not (self.hidden or self.altered):
+            raise ValueError("a name with a fingerprint must be the marker or altered")
         if not self.hidden and (self.removals or self.withheld is not None):
-            raise ValueError("a hidden name needs a fingerprint")
+            raise ValueError("a name with removals must be the marker")
 
     @property
     def hidden(self) -> bool:
-        return self.fingerprint is not None
+        return self.text == MARKER
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class LookupFailure:
+    reason: LookupFailureReason
+    names: tuple[SafeName, ...]
+    object_id: str | None = None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
