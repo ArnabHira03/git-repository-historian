@@ -145,6 +145,7 @@ class Cleaner:
                 identifier=identifier,
                 text=text,
                 fingerprint=self.fingerprint(identifier, raw) if altered else None,
+                untrusted_instructions=clean.untrusted_instructions,
                 altered=altered,
             )
         return SafeName(
@@ -297,6 +298,7 @@ class Converter:
             seal=SEAL,
             text=clean.text,
             removals=clean.removals,
+            untrusted_instructions=clean.untrusted_instructions,
             altered=clean.altered,
             withheld=clean.withheld,
         )
@@ -309,6 +311,7 @@ class Converter:
             seal=SEAL,
             text=clean.text,
             removals=clean.removals,
+            untrusted_instructions=clean.untrusted_instructions,
             altered=message.altered or clean.altered,
             truncation=self._limit(message.truncation),
             original_size=None if changed else message.original_size,

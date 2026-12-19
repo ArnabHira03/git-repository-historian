@@ -1,8 +1,12 @@
 from __future__ import annotations
 
+import hashlib
+import json
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from enum import StrEnum
+from functools import cache
+from importlib import metadata, resources
 from types import MappingProxyType
 from typing import Final
 
@@ -76,7 +80,29 @@ class RedactionLimits:
             raise ValueError("pieces must be at least four times the overlap")
 
 
-DRAFT_POLICY_VERSION: Final = "draft"
+@cache
+def _rules_digest() -> str:
+    digest = hashlib.sha256()
+    files = [entry for entry in resources.files(__package__).iterdir() if entry.name[-3:] == ".py"]
+    if not files:
+        raise RuntimeError("the policy version needs the source files of the redaction rules")
+    for entry in sorted(files, key=lambda item: item.name):
+        for part in (entry.name.encode(), entry.read_bytes()):
+            digest.update(len(part).to_bytes(8, "big") + part)
+    return digest.hexdigest()
+
+
+def policy_version(policy: Policy, limits: RedactionLimits, settings: str | None) -> str:
+    content = {
+        "level": policy.level,
+        "categories": sorted(policy.categories),
+        "library": metadata.version("detect-secrets"),
+        "rules": _rules_digest(),
+        "limits": asdict(limits),
+        "settings": settings,
+    }
+    digest = hashlib.sha256(json.dumps(content, sort_keys=True).encode()).hexdigest()
+    return f"{policy.level}-{digest[:32]}"
 
 
 class FieldDecision(StrEnum):

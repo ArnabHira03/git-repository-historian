@@ -147,6 +147,7 @@ class SafeName(LocalRecord):
     text: str
     fingerprint: str | None = None
     removals: tuple[Removal, ...] = ()
+    untrusted_instructions: bool = False
     altered: bool = False
     withheld: WithholdReason | None = None
 

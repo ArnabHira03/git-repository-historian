@@ -43,6 +43,7 @@ ignore = ["S603", "S101", "PLR0913", "PLR2004", "PLR0911", "PLR0912", "PLR0915"]
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S", "PLR"]
 "src/git_repository_historian/redaction/models.py" = ["S105"]
+"src/git_repository_historian/redaction/settings.py" = ["S105"]
 
 [tool.mypy]
 python_version = "3.11"

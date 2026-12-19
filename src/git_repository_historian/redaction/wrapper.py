@@ -11,7 +11,7 @@ from git_repository_historian.reader.errors import FailureClass, ReaderError
 from git_repository_historian.reader.limits import Limits
 from git_repository_historian.reader.local import CommitStream, LocalGitReader
 from git_repository_historian.redaction.convert import Cleaner, Converter, StandIns
-from git_repository_historian.redaction.engine import Redactor
+from git_repository_historian.redaction.engine import PIECE_RULES, Redactor
 from git_repository_historian.redaction.errors import (
     RedactedReadError,
     RedactionError,
@@ -31,7 +31,12 @@ from git_repository_historian.redaction.models import (
     SafeName,
     contains_marker,
 )
-from git_repository_historian.redaction.policy import DRAFT_POLICY_VERSION, RedactionLimits
+from git_repository_historian.redaction.policy import (
+    LOCAL_POLICY,
+    RedactionLimits,
+    policy_version,
+)
+from git_repository_historian.redaction.settings import load_settings
 
 T = TypeVar("T")
 
@@ -115,6 +120,7 @@ class RedactingReader:
         *,
         repository_id: str | None = None,
         key_folder: Path | None = None,
+        settings_folder: Path | None = None,
         allow_paths: Iterable[str | os.PathLike[str]] = (),
         limits: Limits | None = None,
         redaction_limits: RedactionLimits | None = None,
@@ -123,11 +129,22 @@ class RedactingReader:
         reader = _safely(
             lambda: LocalGitReader(path, allow_paths=allow_paths, limits=limits, git_path=git_path)
         )
-        keys = KeyStore(key_folder, outside=(reader.top, reader.git_dir, reader.common_dir))
+        outside = (reader.top, reader.git_dir, reader.common_dir)
+        keys = KeyStore(key_folder, outside=outside)
+        chosen = redaction_limits or RedactionLimits()
+        settings = load_settings(
+            settings_folder, keys, outside=outside, piece_characters=chosen.piece_characters
+        )
         self._repository_id = keys.create() if repository_id is None else repository_id
         self._reader = reader
         self._cleaner = Cleaner(
-            Redactor(redaction_limits), keys.load(self._repository_id), DRAFT_POLICY_VERSION
+            Redactor(
+                chosen,
+                piece_rules=(*PIECE_RULES, *settings.patterns),
+                allows=settings.allows if settings.allowed else None,
+            ),
+            keys.load(self._repository_id),
+            policy_version(LOCAL_POLICY, chosen, settings.digest()),
         )
 
     @property

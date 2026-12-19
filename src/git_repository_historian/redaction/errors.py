@@ -53,7 +53,19 @@ class KeyMissingError(KeyStoreError):
         super().__init__("the fingerprint key for this repository is missing")
 
 
+class UserKeyMissingError(KeyStoreError):
+    def __init__(self) -> None:
+        super().__init__(
+            "the key for allowed values is missing; "
+            "delete the allowed-values file and add them again"
+        )
+
+
 class KeyRefusedError(KeyStoreError):
+    pass
+
+
+class SettingsError(RedactionError):
     pass
 
 

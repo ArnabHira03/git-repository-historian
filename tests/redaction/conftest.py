@@ -10,6 +10,11 @@ from git_repository_historian.redaction.wrapper import RedactingReader
 from tests.conftest import TestRepo
 
 
+@pytest.fixture(autouse=True)
+def own_configuration(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+
+
 @pytest.fixture
 def opened(repo: TestRepo, tmp_path: Path) -> Callable[..., RedactingReader]:
     def factory(**options: Any) -> RedactingReader:

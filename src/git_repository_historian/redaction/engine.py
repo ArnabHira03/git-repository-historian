@@ -10,7 +10,11 @@ from typing import Final
 
 from git_repository_historian.models import FilePatch, Hunk, PatchLineKind, decode_text
 from git_repository_historian.redaction.detectors import DETECTORS, Detector, Span
-from git_repository_historian.redaction.models import MARKER, Removal, WithholdReason
+from git_repository_historian.redaction.instructions import (
+    has_instructions,
+    lines_with_instructions,
+)
+from git_repository_historian.redaction.models import MARKER, Category, Removal, WithholdReason
 from git_repository_historian.redaction.policy import RedactionLimits
 from git_repository_historian.redaction.rules import (
     PrivateKeyRule,
@@ -29,6 +33,7 @@ from git_repository_historian.redaction.sensitive_files import (
 WHOLE_TEXT_RULES: Final[tuple[Detector, ...]] = (PrivateKeyRule(),)
 PIECE_RULES: Final[tuple[Detector, ...]] = (*DETECTORS, UnquotedPasswordRule())
 SECTION_BYTES: Final = 80
+ALLOWABLE: Final = frozenset({Category.TOKEN, Category.PASSWORD, Category.USER_PATTERN})
 _TOKEN_BEFORE: Final = re.compile(r"[A-Za-z0-9_\-.+/=]")
 _TOKEN_RUN: Final = re.compile(r"[A-Za-z0-9_\-.+/=]*")
 _POLICY_REASONS: Final = {
@@ -47,6 +52,7 @@ class CleanText:
     removals: tuple[Removal, ...] = ()
     altered: bool = False
     withheld: WithholdReason | None = None
+    untrusted_instructions: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -111,11 +117,13 @@ class Redactor:
         *,
         whole_text_rules: Sequence[Detector] = WHOLE_TEXT_RULES,
         piece_rules: Sequence[Detector] = PIECE_RULES,
+        allows: Callable[[str], bool] | None = None,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._limits = limits or RedactionLimits()
         self._whole_text_rules = tuple(whole_text_rules)
         self._piece_rules = tuple(piece_rules)
+        self._allows = allows
         self._clock = clock
 
     def patch_deadline(self) -> float:
@@ -184,11 +192,18 @@ class Redactor:
             limit = self._field_deadline(deadline)
             spans = merge_spans(self._find(text, context, truncated, limit))
             if not spans:
-                return CleanText(text, altered=altered)
+                return CleanText(
+                    text, altered=altered, untrusted_instructions=has_instructions(text)
+                )
             cleaned = _replace(text, spans)
             if self._finds_secret(cleaned, limit):
                 return _withheld(WithholdReason.SECRET_REMAINED, altered=altered)
-            return CleanText(cleaned, _removals(spans, field), altered)
+            return CleanText(
+                cleaned,
+                _removals(spans, field),
+                altered,
+                untrusted_instructions=has_instructions(cleaned),
+            )
         except _Stopped as stopped:
             return _withheld(stopped.reason, altered=altered)
         except Exception:
@@ -234,9 +249,19 @@ class Redactor:
             for numbers in sides:
                 if self._finds_secret("\n".join(cleaned[n] for n in numbers), deadline):
                     raise _Stopped(WithholdReason.SECRET_REMAINED)
+        flagged = {
+            numbers[index]
+            for numbers in sides
+            for index in lines_with_instructions([cleaned[number] for number in numbers])
+        }
+        self._check_time(deadline)
         return tuple(
-            CleanText(text, _removals(spans, "line"), altered)
-            for text, spans, (_, altered) in zip(cleaned, merged, decoded, strict=True)
+            CleanText(
+                text, _removals(spans, "line"), altered, untrusted_instructions=number in flagged
+            )
+            for number, (text, spans, (_, altered)) in enumerate(
+                zip(cleaned, merged, decoded, strict=True)
+            )
         )
 
     def _find(
@@ -259,6 +284,14 @@ class Redactor:
         return next(self._detect(text, deadline), None) is not None
 
     def _detect(self, text: str, deadline: float) -> Iterator[Span]:
+        for span in self._detect_all(text, deadline):
+            if span.category not in ALLOWABLE or not self._is_allowed(text[span.start : span.end]):
+                yield span
+
+    def _is_allowed(self, value: str) -> bool:
+        return self._allows is not None and self._allows(value)
+
+    def _detect_all(self, text: str, deadline: float) -> Iterator[Span]:
         for rule in self._whole_text_rules:
             self._check_time(deadline)
             yield from rule.find(text)

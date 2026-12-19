@@ -16,11 +16,13 @@ from git_repository_historian.redaction.errors import (
     KeyMissingError,
     KeyRefusedError,
     KeyStoreError,
+    UserKeyMissingError,
 )
 from git_repository_historian.redaction.models import IdentifierType
 
 FINGERPRINT_VERSION: Final = 1
 KEY_BYTES: Final = 32
+USER_KEY: Final = "user"
 APPLICATION_FOLDER: Final = "git-repository-historian"
 
 _REPOSITORY_ID: Final = re.compile(r"[0-9a-f]{32}")
@@ -60,9 +62,18 @@ class Fingerprinter:
         raise TypeError("a fingerprinter cannot be copied or saved")
 
     def fingerprint(self, identifier: IdentifierType, name: bytes) -> str:
+        return self._digest(identifier.value, name)
+
+    def allowed_value(self, value: str) -> str:
+        return self._digest("allowed_value", value.encode("utf-8", "surrogatepass"))
+
+    def settings(self, content: str) -> str:
+        return self._digest("settings", content.encode("utf-8", "surrogatepass"))
+
+    def _digest(self, kind: str, value: bytes) -> str:
         digest = self._start.copy()
-        digest.update(_part(identifier.value.encode()))
-        digest.update(_part(name))
+        digest.update(_part(kind.encode()))
+        digest.update(_part(value))
         return digest.hexdigest()
 
     def matches(self, fingerprint: str, identifier: IdentifierType, name: bytes) -> bool:
@@ -94,26 +105,45 @@ class KeyStore:
 
     def create(self) -> str:
         repository_id = secrets.token_hex(16)
+        self._save(repository_id)
+        return repository_id
+
+    def load_user(self, *, create: bool) -> Fingerprinter:
+        found = self._find(USER_KEY)
+        if found is None and create:
+            self._save(USER_KEY)
+            found = self._find(USER_KEY)
+        if found is None:
+            raise UserKeyMissingError
+        return found
+
+    def load(self, repository_id: str) -> Fingerprinter:
+        if _REPOSITORY_ID.fullmatch(repository_id) is None:
+            raise KeyRefusedError("the repository ID is not valid")
+        found = self._find(repository_id)
+        if found is None:
+            raise KeyMissingError
+        return found
+
+    def _save(self, name: str) -> None:
         try:
             self._folder.mkdir(mode=0o700, parents=True, exist_ok=True)
             with self._opened() as folder:
-                self._write(folder, repository_id, secrets.token_bytes(KEY_BYTES))
+                self._write(folder, name, secrets.token_bytes(KEY_BYTES))
         except OSError:
             failed = True
         else:
             failed = False
         if failed:
             raise KeyStoreError("a fingerprint key could not be saved")
-        return repository_id
 
-    def load(self, repository_id: str) -> Fingerprinter:
-        if _REPOSITORY_ID.fullmatch(repository_id) is None:
-            raise KeyRefusedError("the repository ID is not valid")
+    def _find(self, name: str) -> Fingerprinter | None:
+        failure: KeyStoreError
         try:
             with self._opened() as folder:
-                return Fingerprinter(self._read(folder, repository_id))
+                return Fingerprinter(self._read(folder, name))
         except FileNotFoundError:
-            failure: KeyStoreError = KeyMissingError()
+            return None
         except OSError as error:
             if error.errno in (errno.ELOOP, errno.ENOTDIR):
                 failure = KeyRefusedError("the fingerprint key is not a regular file")
