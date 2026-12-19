@@ -76,6 +76,9 @@ class RedactionLimits:
             raise ValueError("pieces must be at least four times the overlap")
 
 
+DRAFT_POLICY_VERSION: Final = "draft"
+
+
 class FieldDecision(StrEnum):
     SCAN = "scan"
     COPY = "copy"

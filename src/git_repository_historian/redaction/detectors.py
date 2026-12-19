@@ -95,6 +95,8 @@ class PatternDetector:
 
     def find(self, text: str) -> Iterator[Span]:
         for rule in self.rules:
+            if rule.pattern.search(text) is None:
+                continue
             for start, end in rule.find(text):
                 yield Span(start, end, self.category, self.name)
 

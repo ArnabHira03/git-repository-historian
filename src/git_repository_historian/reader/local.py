@@ -88,6 +88,10 @@ class LocalGitReader:
         return self._context.git_dir
 
     @property
+    def common_dir(self) -> Path:
+        return self._context.report.common_dir
+
+    @property
     def object_format(self) -> ObjectFormat:
         return self._context.object_format
 
