@@ -22,9 +22,50 @@ from git_repository_historian.models import (
 )
 from git_repository_historian.reader.errors import AccessRefusedError, ReaderError
 from git_repository_historian.reader.local import CommitCount, LocalGitReader
+from git_repository_historian.redaction.errors import RedactionError
+from git_repository_historian.store.errors import StoreError
+from git_repository_historian.store.models import (
+    CodeStatus,
+    IndexState,
+    IndexStatus,
+    Note,
+    Outdated,
+    Stage,
+)
+from git_repository_historian.store.sync import (
+    IndexOptions,
+    delete_index,
+    open_updated,
+    read_status,
+)
 
 INTERRUPTED_EXIT = 130
 ERROR_EXIT = 1
+
+STATUS_LABELS = {
+    CodeStatus.INDEXED: "Code searched",
+    CodeStatus.WAITING: "Code not read yet",
+    CodeStatus.MERGE: "Merges, code not searched",
+    CodeStatus.CONTENT_MISSING: "Code missing in this clone",
+    CodeStatus.LIMIT_REACHED: "Code over a size or time limit",
+    CodeStatus.WITHHELD: "Code withheld by redaction",
+}
+NOTE_TEXTS = {
+    Note.RULES_CHANGED: "The redaction rules changed, so the index was built again.",
+    Note.KEY_MISSING: "The fingerprint key was missing, so the index was built again.",
+    Note.INDEX_DAMAGED: "The index was damaged, so it was built again.",
+    Note.TABLES_CHANGED: "The index came from a different version, so it was built again.",
+    Note.DIFFERENT_REPOSITORY: (
+        "A different repository is at this path now, so the old index was deleted."
+    ),
+    Note.COMMITS_LOST: "Commits that existed only in the old index may be lost.",
+    Note.CODE_STOPPED: "Reading code stopped early. Run index again to continue.",
+    Note.CODE_INTERRUPTED: "Interrupted while reading code. Run index again to continue.",
+}
+OUTDATED_TEXTS = {
+    Outdated.BUSY: "Another process is updating the index, so this may be out of date.",
+    Outdated.UPDATE_FAILED: "The update failed, so the index may be out of date.",
+}
 
 app = typer.Typer(add_completion=False, no_args_is_help=True)
 
@@ -163,6 +204,108 @@ def inspect(
         commits=commits,
         seconds=time.monotonic() - started,
     )
+
+
+def _size(value: int) -> str:
+    return f"{value / 1_000_000:.1f} MB"
+
+
+def _state_table(state: IndexState) -> Table:
+    table = Table(show_header=False, box=None, pad_edge=False)
+    table.add_column(style="bold")
+    table.add_column()
+    coverage = state.coverage
+    table.add_row("Commits", str(coverage.commits))
+    if coverage.gone:
+        table.add_row("No longer in Git", str(coverage.gone))
+    for status, label in STATUS_LABELS.items():
+        if coverage.code[status] or status is CodeStatus.INDEXED:
+            table.add_row(label, str(coverage.code[status]))
+    table.add_row("History", state.history.completeness.value)
+    table.add_row("Snapshot", state.snapshot_time.isoformat())
+    table.add_row("Last checked", state.checked_time.isoformat())
+    return table
+
+
+def _show_status(console: Console, status: IndexStatus | None) -> None:
+    if status is None:
+        console.print("There is no index for this repository.")
+        return
+    table = _state_table(status.state)
+    table.add_row("Size", _size(status.size))
+    console.print(table)
+    console.print(f"[bold]Folder[/] {escape(str(status.folder))}", soft_wrap=True)
+    if status.state.last_update_failed:
+        console.print("[bold yellow]The last update failed.[/]")
+    if status.needs_rebuild:
+        console.print("[bold yellow]The index will be built again on its next use.[/]")
+
+
+def _build_index(console: Console, errors: Console, path: Path, options: IndexOptions) -> None:
+    with errors.status("Opening the repository") as shown:
+
+        def progress(stage: Stage, done: int, total: int | None) -> None:
+            if stage is Stage.WAITING:
+                shown.update("Waiting for another process that is updating the index")
+            elif stage is Stage.COMMITS:
+                shown.update(f"Reading commits: {done}")
+            else:
+                shown.update(f"Reading code: {done} of {total} commits")
+
+        index = open_updated(path, options, progress=progress, retry_missing=True)
+    with index:
+        state = index.state()
+    console.print(_state_table(state))
+    for note in index.notes:
+        console.print(f"[bold yellow]{NOTE_TEXTS[note]}[/]")
+    if state.outdated is not None:
+        console.print(f"[bold yellow]{OUTDATED_TEXTS[state.outdated]}[/]")
+        raise typer.Exit(ERROR_EXIT)
+    if Note.CODE_INTERRUPTED in index.notes:
+        raise typer.Exit(INTERRUPTED_EXIT)
+    if Note.CODE_STOPPED in index.notes:
+        raise typer.Exit(ERROR_EXIT)
+
+
+@app.command()
+def index(
+    path: Annotated[Path, typer.Argument(help="Top folder of the repository.")] = Path("."),
+    status: Annotated[
+        bool, typer.Option("--status", help="Show the index without updating it.")
+    ] = False,
+    delete: Annotated[
+        bool, typer.Option("--delete", help="Delete the index and its fingerprint key.")
+    ] = False,
+    allow_path: Annotated[
+        list[Path] | None,
+        typer.Option("--allow-path", help="Authorise a location outside the repository."),
+    ] = None,
+) -> None:
+    console = Console(highlight=False)
+    errors = Console(stderr=True, highlight=False)
+    if status and delete:
+        errors.print("[bold red]Error:[/] use either --status or --delete")
+        raise typer.Exit(ERROR_EXIT)
+    options = IndexOptions(allow_paths=tuple(allow_path or ()))
+    try:
+        if status:
+            _show_status(console, read_status(path, options))
+        elif delete:
+            typer.confirm("Delete the index and its key for this repository?", abort=True)
+            deleted = delete_index(path, options)
+            console.print(
+                "The index and its key were deleted."
+                if deleted
+                else "There is no index for this repository."
+            )
+        else:
+            _build_index(console, errors, path, options)
+    except (RedactionError, StoreError) as error:
+        errors.print(f"[bold red]Error:[/] {escape(str(error))}")
+        raise typer.Exit(ERROR_EXIT) from None
+    except KeyboardInterrupt:
+        errors.print("Interrupted.")
+        raise typer.Exit(INTERRUPTED_EXIT) from None
 
 
 def _interrupt(signum: int, frame: FrameType | None) -> None:
