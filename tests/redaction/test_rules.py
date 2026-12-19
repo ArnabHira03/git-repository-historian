@@ -7,9 +7,9 @@ import pytest
 
 from git_repository_historian.redaction.engine import CleanText, Redactor
 from git_repository_historian.redaction.models import MARKER
+from git_repository_historian.redaction.passwords import UnquotedPasswordRule
 from git_repository_historian.redaction.rules import (
     PrivateKeyRule,
-    UnquotedPasswordRule,
     find_key_lines,
     find_unfinished,
     looks_like_key_material,
@@ -152,7 +152,11 @@ def test_harmless_assignment_is_kept(text: str) -> None:
     [
         ("fix ghp_abc", f"fix {MARKER}"),
         ("ends with a space ", "ends with a space "),
-        ("first\nsecond", f"first\n{MARKER}"),
+        ("first\nsecond", "first\nsecond"),
+        ("first\nsecond2", f"first\n{MARKER}"),
+        ("password: secon", f"password: {MARKER}"),
+        ("see Abcd.", "see Abcd."),
+        ("see ABCDEF", f"see {MARKER}"),
         ('password = "two words', f'password = "{MARKER}'),
         ('password = "done" ', 'password = "done" '),
         ("", ""),
@@ -236,6 +240,11 @@ def test_environment_values(text: str, expected: str | None) -> None:
         (f"{pem('CERTIFICATE')}\n{pem('PUBLIC KEY')}\n", False),
         (f"{pem('CERTIFICATE')}\n{body()}", True),
         ("title=Welcome\nbutton=Save", False),
+        (f"Heading\n{'=' * 60}\n{pem('CERTIFICATE')}", False),
+        (pem("CERTIFICATE").split("\n", 1)[1], False),
+        (pem("CERTIFICATE").split("\n", 2)[2] + f"\nnext\n{pem('CERTIFICATE')}", False),
+        (f"{body()}\nnext\n" + pem("CERTIFICATE").split("\n", 1)[1], True),
+        (pem("CERTIFICATE").rsplit("\n", 1)[0], False),
     ],
 )
 def test_looks_like_key_material(text: str, expected: bool) -> None:

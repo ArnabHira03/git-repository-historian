@@ -73,6 +73,8 @@ def texts(result: CleanHunk) -> list[str]:
 class StubRule:
     name = "stub"
     category = Category.TOKEN
+    needs = ()
+    same_line = False
 
     def __init__(self, error: Exception | None = None) -> None:
         self.error = error
@@ -182,7 +184,7 @@ def test_size_limit_withholds_only_that_field() -> None:
 
 
 def test_time_limit_withholds() -> None:
-    redactor = Redactor(clock=Clock(1.0))
+    redactor = Redactor(clock=Clock(6.0))
     assert redactor.redact_text("text", "message").withheld is WithholdReason.TIME_LIMIT
     result = redactor.redact_file(patch(hunk("+text")))
     assert result[0].withheld is WithholdReason.TIME_LIMIT

@@ -3,6 +3,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
+from functools import partial
 from typing import Final, Protocol
 
 from detect_secrets.plugins import keyword
@@ -40,14 +41,104 @@ class Span:
     detector: str
 
 
+Needs = tuple[tuple[str, ...], ...]
+
+
+def fold(text: str) -> str:
+    lowered = text.lower()
+    if text.isascii():
+        return lowered
+    return lowered.replace("\u017f", "s").replace("\u0131", "i").replace("\u0307", "")
+
+
+def may_match(needs: Needs, text: str, folded: str) -> bool:
+    for group in needs:
+        for part in group:
+            if part in (folded if part.islower() else text):
+                break
+        else:
+            return False
+    return True
+
+
 class Detector(Protocol):
     @property
     def name(self) -> str: ...
 
     @property
+    def needs(self) -> Needs: ...
+
+    @property
+    def same_line(self) -> bool: ...
+
+    @property
     def category(self) -> Category: ...
 
     def find(self, text: str) -> Iterator[Span]: ...
+
+
+class RuleSet:
+    def __init__(self, rules: Sequence[Detector]) -> None:
+        self._rules = tuple(rules)
+        self._always = [number for number, rule in enumerate(self._rules) if not rule.needs]
+        self._numbers: dict[str, list[int]] = {}
+        for number, rule in enumerate(self._rules):
+            for part in rule.needs[0] if rule.needs else ():
+                self._numbers.setdefault(part, []).append(number)
+        self._lower = tuple(part for part in self._numbers if part.islower())
+        self._exact = tuple(part for part in self._numbers if not part.islower())
+
+    def prepare(self, text: str) -> Iterator[Callable[[], Iterator[Span]]]:
+        folded = fold(text)
+        present = [part for part in self._lower if part in folded]
+        present += [part for part in self._exact if part in text]
+        if not present and not self._always:
+            return
+        numbers = set(self._always)
+        for part in present:
+            numbers.update(self._numbers[part])
+        piece = Piece(text, folded)
+        for number in sorted(numbers):
+            yield partial(piece.search, self._rules[number])
+
+
+class Piece:
+    def __init__(self, text: str, folded: str) -> None:
+        self._text = text
+        self._folded = folded
+        self._lines: dict[tuple[str, ...], list[tuple[int, int]]] = {}
+
+    def search(self, rule: Detector) -> Iterator[Span]:
+        if not may_match(rule.needs, self._text, self._folded):
+            return
+        if not rule.same_line or len(self._folded) != len(self._text):
+            yield from rule.find(self._text)
+            return
+        first, *others = rule.needs
+        rest = tuple(others)
+        for start, end in self._lines_with(first):
+            line = self._text[start:end]
+            if rest and not may_match(rest, line, self._folded[start:end]):
+                continue
+            for span in rule.find(line):
+                yield Span(start + span.start, start + span.end, span.category, span.detector)
+
+    def _lines_with(self, parts: tuple[str, ...]) -> list[tuple[int, int]]:
+        known = self._lines.get(parts)
+        if known is not None:
+            return known
+        found: set[tuple[int, int]] = set()
+        for part in parts:
+            text = self._folded if part.islower() else self._text
+            position = text.find(part)
+            while position >= 0:
+                start = text.rfind("\n", 0, position) + 1
+                end = text.find("\n", position)
+                end = len(text) if end < 0 else end
+                found.add((start, end))
+                position = text.find(part, end)
+        self._lines[parts] = lines = sorted(found)
+        return lines
 
 
 _WORD_TAIL: Final = re.compile(r"[A-Za-z0-9_\-]*")
@@ -92,11 +183,11 @@ class PatternDetector:
     name: str
     category: Category
     rules: tuple[PatternRule, ...]
+    needs: Needs = ()
+    same_line: bool = False
 
     def find(self, text: str) -> Iterator[Span]:
         for rule in self.rules:
-            if rule.pattern.search(text) is None:
-                continue
             for start, end in rule.find(text):
                 yield Span(start, end, self.category, self.name)
 
@@ -159,6 +250,8 @@ def _quoted_value(line: str, match: re.Match[str], rule: KeywordRule) -> tuple[i
 class KeywordDetector:
     name: str
     category: Category
+    needs: Needs = (("key", "pass", "pwd", "secret", "contrase"), ("'", '"', "`"))
+    same_line: bool = True
 
     def find(self, text: str) -> Iterator[Span]:
         if _KEYWORD.search(text) is None:
@@ -192,77 +285,176 @@ class KeywordDetector:
 
 
 def _detector(
-    name: str, patterns: Sequence[re.Pattern[str]], rules: Sequence[PatternRule]
+    name: str,
+    patterns: Sequence[re.Pattern[str]],
+    rules: Sequence[PatternRule],
+    *needs: tuple[str, ...],
+    same_line: bool = False,
 ) -> PatternDetector:
     if [rule.pattern for rule in rules] != list(patterns):
         raise RuntimeError(f"detector {name} does not cover the installed patterns")
-    return PatternDetector(name, Category.TOKEN, tuple(rules))
+    return PatternDetector(name, Category.TOKEN, tuple(rules), needs, same_line)
 
 
 def _grouped(
     name: str,
     patterns: Sequence[re.Pattern[str]],
     *groups: int,
+    needs: Needs,
     tail: re.Pattern[str] = _WORD_TAIL,
+    same_line: bool = False,
 ) -> PatternDetector:
     rules = [
         PatternRule(pattern, group=group, tail=tail)
         for pattern, group in zip(patterns, groups, strict=True)
     ]
-    return _detector(name, patterns, rules)
+    return _detector(name, patterns, rules, *needs, same_line=same_line)
 
 
 def _has_jwt_header(token: str) -> bool:
     return JwtTokenDetector.is_formally_valid(token.split(".", 1)[0])
 
 
+_TEMPLATE_VALUE: Final = re.compile(r"\{[^{}]*\}|%[sdrvq]")
+_ARTIFACTORY_IN_NAMES: Final = re.compile(
+    r"(?<![A-Za-z0-9+])(?:AKC[A-Za-z0-9]{17,}|AP[0-9A-F][A-Za-z0-9]{17,})"
+)
+_GITHUB_FINE_GRAINED: Final = re.compile(r"github_pat_[A-Za-z0-9_]{22,}")
+_NPM_TOKEN: Final = re.compile(r"(?<![A-Za-z0-9])npm_[A-Za-z0-9]{36}")
+
+
+def _is_not_template(value: str) -> bool:
+    return _TEMPLATE_VALUE.fullmatch(value) is None
+
+
+def _is_mixed(value: str) -> bool:
+    rest = value[3:]
+    return (
+        any(map(str.isdigit, rest)) and any(map(str.islower, rest)) and any(map(str.isupper, rest))
+    )
+
+
+def _is_telegram_token(value: str) -> bool:
+    secret = value.partition(":")[2]
+    return secret.startswith("AA") or any(map(str.isdigit, secret))
+
+
 _ARTIFACTORY: Final = ArtifactoryDetector.denylist
 _AWS: Final = AWSKeyDetector.denylist
 _AZURE: Final = AzureStorageKeyDetector.denylist
 _JWT: Final = JwtTokenDetector.denylist
+_TELEGRAM: Final = TelegramBotTokenDetector.denylist
+_SECRET_WORDS: Final = ("key", "pw", "pass", "token")
 
 DETECTORS: Final[tuple[Detector, ...]] = (
     _detector(
         "artifactory",
         _ARTIFACTORY,
         [PatternRule(pattern, trim=' \t\r\n\f\v=:"') for pattern in _ARTIFACTORY],
+        ("AKC", "AP"),
+    ),
+    PatternDetector(
+        "artifactory_in_names",
+        Category.TOKEN,
+        (PatternRule(_ARTIFACTORY_IN_NAMES, tail=None, accept=_is_mixed),),
+        (("AKC", "AP"),),
     ),
     _detector(
         "aws",
         _AWS,
         [PatternRule(_AWS[0], tail=None), PatternRule(_AWS[1], group=1, tail=None)],
+        ("A3T", "ABIA", "ACCA", "AKIA", "ASIA", "aws"),
     ),
     _detector(
         "azure_storage_key",
         _AZURE,
         [PatternRule(_AZURE[0], skip="AccountKey=", tail=_BASE64_TAIL)],
+        ("AccountKey=",),
     ),
     PatternDetector(
         "basic_auth",
         Category.PASSWORD,
-        (PatternRule(BasicAuthDetector.denylist[0], group=1, tail=_URL_PASSWORD_TAIL),),
+        (
+            PatternRule(
+                BasicAuthDetector.denylist[0],
+                group=1,
+                tail=_URL_PASSWORD_TAIL,
+                accept=_is_not_template,
+            ),
+        ),
+        (("://",), ("@",)),
     ),
-    _grouped("cloudant", CloudantDetector.denylist, 1, 1, 1, 1),
-    _grouped("discord", DiscordBotTokenDetector.denylist, 0),
-    _grouped("github", GitHubTokenDetector.denylist, 0),
-    _grouped("gitlab", GitLabTokenDetector.denylist, 0, 0, 0, 0, 0, 0, 0, tail=_DOTTED_TAIL),
-    _grouped("ibm_cloud_iam", IbmCloudIamDetector.denylist, 1),
-    _grouped("ibm_cos_hmac", IbmCosHmacDetector.denylist, 1),
+    _grouped(
+        "cloudant",
+        CloudantDetector.denylist,
+        1,
+        1,
+        1,
+        1,
+        needs=(("cl",), (*_SECRET_WORDS, "://")),
+        same_line=True,
+    ),
+    _grouped("discord", DiscordBotTokenDetector.denylist, 0, needs=((".",), ("M", "N", "O"))),
+    _grouped(
+        "github",
+        GitHubTokenDetector.denylist,
+        0,
+        needs=(("ghp_", "gho_", "ghu_", "ghs_", "ghr_"),),
+    ),
+    PatternDetector(
+        "fine_grained_token",
+        Category.TOKEN,
+        (PatternRule(_GITHUB_FINE_GRAINED),),
+        (("github_pat_",),),
+    ),
+    _grouped(
+        "gitlab",
+        GitLabTokenDetector.denylist,
+        *(0, 0, 0, 0, 0, 0, 0),
+        needs=(
+            (
+                *("glpat-", "gldt-", "glft-", "glsoat-", "glrt-", "GR1348941"),
+                *("glcbt-", "glimt-", "glptt-", "glagent-", "gloas-"),
+            ),
+        ),
+        tail=_DOTTED_TAIL,
+    ),
+    _grouped(
+        "ibm_cloud_iam", IbmCloudIamDetector.denylist, 1, needs=(_SECRET_WORDS,), same_line=True
+    ),
+    _grouped(
+        "ibm_cos_hmac",
+        IbmCosHmacDetector.denylist,
+        1,
+        needs=(("secret",), ("key",)),
+        same_line=True,
+    ),
     _detector(
         "jwt",
         _JWT,
         [PatternRule(_JWT[0], tail=_JWT_TAIL, accept=_has_jwt_header)],
+        ("eyJ",),
     ),
-    _grouped("mailchimp", MailchimpDetector.denylist, 0),
-    _grouped("npm", NpmDetector.denylist, 1),
-    _grouped("openai", OpenAIDetector.denylist, 0),
-    _grouped("pypi", PypiTokenDetector.denylist, 0, 0),
-    _grouped("sendgrid", SendGridDetector.denylist, 0),
-    _grouped("slack", SlackDetector.denylist, 0, 0),
-    _grouped("softlayer", SoftlayerDetector.denylist, 1, 1),
-    _grouped("square", SquareOAuthDetector.denylist, 0),
-    _grouped("stripe", StripeDetector.denylist, 0),
-    _grouped("telegram", TelegramBotTokenDetector.denylist, 0),
-    _grouped("twilio", TwilioKeyDetector.denylist, 0, 0),
+    _grouped("mailchimp", MailchimpDetector.denylist, 0, needs=(("-us",),)),
+    _grouped("npm", NpmDetector.denylist, 1, needs=((":_authToken=",),)),
+    PatternDetector("npm_anywhere", Category.TOKEN, (PatternRule(_NPM_TOKEN),), (("npm_",),)),
+    _grouped("openai", OpenAIDetector.denylist, 0, needs=(("T3BlbkFJ",),)),
+    _grouped("pypi", PypiTokenDetector.denylist, 0, 0, needs=(("pypi-AgE",),)),
+    _grouped("sendgrid", SendGridDetector.denylist, 0, needs=(("SG.",),)),
+    _grouped("slack", SlackDetector.denylist, 0, 0, needs=(("xox", "hooks.slack.com"),)),
+    _grouped(
+        "softlayer",
+        SoftlayerDetector.denylist,
+        1,
+        1,
+        needs=(("sl", "softlayer"), (*_SECRET_WORDS, "://")),
+        same_line=True,
+    ),
+    _grouped("square", SquareOAuthDetector.denylist, 0, needs=(("sq0csp-",),)),
+    _grouped("stripe", StripeDetector.denylist, 0, needs=(("k_live_",),)),
+    _detector(
+        "telegram", _TELEGRAM, [PatternRule(_TELEGRAM[0], accept=_is_telegram_token)], (":",)
+    ),
+    _grouped("twilio", TwilioKeyDetector.denylist, 0, 0, needs=(("AC", "SK"),)),
     KeywordDetector("keyword", Category.PASSWORD),
 )

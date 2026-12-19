@@ -29,6 +29,7 @@ _INSTRUCTIONS: Final = re.compile(
     ),
     re.IGNORECASE,
 )
+_SUBJECTS: Final = ("instruction", "prompt", "direction", "guideline", "<|", "inst]", "sys>>")
 _INVISIBLE: Final = re.compile("[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]+")
 
 
@@ -36,11 +37,23 @@ def _visible(text: str) -> str:
     return text if text.isascii() else _INVISIBLE.sub("", text)
 
 
+def _may_instruct(text: str) -> bool:
+    if not text.isascii():
+        return True
+    folded = text.lower()
+    return any(subject in folded for subject in _SUBJECTS) or (
+        ("you" in folded and "are" in folded and ("now" in folded or "if" in folded))
+        or ("the" in folded and "user" in folded and ("tell" in folded or "inform" in folded))
+    )
+
+
 def has_instructions(text: str) -> bool:
-    return _INSTRUCTIONS.search(_visible(text)) is not None
+    return _may_instruct(text) and _INSTRUCTIONS.search(_visible(text)) is not None
 
 
 def lines_with_instructions(lines: Sequence[str]) -> Iterator[int]:
+    if not _may_instruct("\n".join(lines)):
+        return
     shown = [_visible(line) for line in lines]
     starts: list[int] = []
     position = 0

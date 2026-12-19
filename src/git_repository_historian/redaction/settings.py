@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any, Final
 
 from git_repository_historian.redaction import pattern_check
-from git_repository_historian.redaction.detectors import Span
+from git_repository_historian.redaction.detectors import Needs, Span
 from git_repository_historian.redaction.errors import SettingsError
 from git_repository_historian.redaction.fingerprints import (
     APPLICATION_FOLDER,
@@ -47,6 +47,8 @@ class UserPatternRule:
     name: str
     pattern: re.Pattern[str]
     category: Category = Category.USER_PATTERN
+    needs: Needs = ()
+    same_line: bool = False
 
     def find(self, text: str) -> Iterator[Span]:
         markers = [match.span() for match in _MARKER.finditer(text)]

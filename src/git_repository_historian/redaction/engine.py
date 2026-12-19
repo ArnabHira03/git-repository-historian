@@ -9,20 +9,26 @@ from dataclasses import dataclass
 from typing import Final
 
 from git_repository_historian.models import FilePatch, Hunk, PatchLineKind, decode_text
-from git_repository_historian.redaction.detectors import DETECTORS, Detector, Span
+from git_repository_historian.redaction.detectors import (
+    DETECTORS,
+    Detector,
+    RuleSet,
+    Span,
+)
 from git_repository_historian.redaction.instructions import (
     has_instructions,
     lines_with_instructions,
 )
 from git_repository_historian.redaction.models import MARKER, Category, Removal, WithholdReason
+from git_repository_historian.redaction.passwords import PASSWORD_RULES
 from git_repository_historian.redaction.policy import RedactionLimits
 from git_repository_historian.redaction.rules import (
     PrivateKeyRule,
-    UnquotedPasswordRule,
     find_key_lines,
     find_unfinished,
     has_private_key_marker,
     looks_like_key_material,
+    may_mention_key,
 )
 from git_repository_historian.redaction.sensitive_files import (
     FileClass,
@@ -31,7 +37,7 @@ from git_repository_historian.redaction.sensitive_files import (
 )
 
 WHOLE_TEXT_RULES: Final[tuple[Detector, ...]] = (PrivateKeyRule(),)
-PIECE_RULES: Final[tuple[Detector, ...]] = (*DETECTORS, UnquotedPasswordRule())
+PIECE_RULES: Final[tuple[Detector, ...]] = (*DETECTORS, *PASSWORD_RULES)
 SECTION_BYTES: Final = 80
 ALLOWABLE: Final = frozenset({Category.TOKEN, Category.PASSWORD, Category.USER_PATTERN})
 _TOKEN_BEFORE: Final = re.compile(r"[A-Za-z0-9_\-.+/=]")
@@ -72,6 +78,7 @@ class _Stopped(Exception):
 class _FileContext:
     file_class: FileClass = FileClass.ORDINARY
     mentions_key: bool = False
+    withheld_hunks: frozenset[int] = frozenset()
 
 
 def _withheld(reason: WithholdReason, *, altered: bool = False) -> CleanText:
@@ -122,7 +129,7 @@ class Redactor:
     ) -> None:
         self._limits = limits or RedactionLimits()
         self._whole_text_rules = tuple(whole_text_rules)
-        self._piece_rules = tuple(piece_rules)
+        self._piece_rules = RuleSet(piece_rules)
         self._allows = allows
         self._clock = clock
 
@@ -148,7 +155,9 @@ class Redactor:
             return [self._withheld_hunk(hunk, context) for hunk in patch.hunks]
         last = len(patch.hunks) - 1
         return [
-            self._redact_hunk(hunk, context, patch.truncated and number == last, deadline)
+            self._withheld_hunk(hunk, WithholdReason.POSSIBLE_KEY_FILE)
+            if number in context.withheld_hunks
+            else self._redact_hunk(hunk, context, patch.truncated and number == last, deadline)
             for number, hunk in enumerate(patch.hunks)
         ]
 
@@ -157,17 +166,24 @@ class Redactor:
         file_class = classify_paths(paths)
         if file_class in _POLICY_REASONS:
             return _POLICY_REASONS[file_class]
-        mentions_key = False
-        for hunk in patch.hunks:
+        if file_class is not FileClass.POSSIBLE_KEY and not any(
+            may_mention_key(b"\n".join([line.content for line in hunk.lines]))
+            for hunk in patch.hunks
+        ):
+            return _FileContext(file_class)
+        mentions_key = altered = False
+        key_hunks: set[int] = set()
+        for number, hunk in enumerate(patch.hunks):
             for kinds in _SIDES:
                 lines = [decode_text(line.content) for line in hunk.lines if line.kind in kinds]
                 side = "\n".join(text for text, _ in lines)
                 mentions_key = mentions_key or has_private_key_marker(side)
-                if file_class is FileClass.POSSIBLE_KEY and (
-                    any(altered for _, altered in lines) or looks_like_key_material(side)
-                ):
-                    return WithholdReason.POSSIBLE_KEY_FILE
-        return _FileContext(file_class, mentions_key)
+                altered = altered or any(changed for _, changed in lines)
+                if file_class is FileClass.POSSIBLE_KEY and looks_like_key_material(side):
+                    key_hunks.add(number)
+        if file_class is FileClass.POSSIBLE_KEY and (mentions_key or altered):
+            return WithholdReason.POSSIBLE_KEY_FILE
+        return _FileContext(file_class, mentions_key, frozenset(key_hunks))
 
     def _withheld_hunk(self, hunk: Hunk, reason: WithholdReason) -> CleanHunk:
         section = _withheld(reason) if hunk.section else CleanText("")
@@ -243,9 +259,14 @@ class Redactor:
             spans = self._find("\n".join(side), context, cut, deadline)
             for index, span in _split_by_line(side, merge_spans(spans)):
                 found[numbers[index]].append(span)
-        merged = [merge_spans(spans) for spans in found]
-        cleaned = [_replace(text, spans) for text, spans in zip(texts, merged, strict=True)]
-        if any(merged):
+        changed = any(found)
+        merged = [merge_spans(spans) if spans else spans for spans in found]
+        cleaned = texts
+        if changed:
+            cleaned = [
+                _replace(text, spans) if spans else text
+                for text, spans in zip(texts, merged, strict=True)
+            ]
             for numbers in sides:
                 if self._finds_secret("\n".join(cleaned[n] for n in numbers), deadline):
                     raise _Stopped(WithholdReason.SECRET_REMAINED)
@@ -257,7 +278,10 @@ class Redactor:
         self._check_time(deadline)
         return tuple(
             CleanText(
-                text, _removals(spans, "line"), altered, untrusted_instructions=number in flagged
+                text,
+                _removals(spans, "line") if spans else (),
+                altered,
+                untrusted_instructions=number in flagged,
             )
             for number, (text, spans, (_, altered)) in enumerate(
                 zip(cleaned, merged, decoded, strict=True)
@@ -297,9 +321,10 @@ class Redactor:
             yield from rule.find(text)
         for start, end in self._pieces(text):
             piece = text[start:end]
-            for rule in self._piece_rules:
+            self._check_time(deadline)
+            for search in self._piece_rules.prepare(piece):
                 self._check_time(deadline)
-                for span in rule.find(piece):
+                for span in search():
                     yield _extend_at_edges(text, start, end, span, self._limits.piece_characters)
         self._check_time(deadline)
 

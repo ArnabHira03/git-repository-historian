@@ -30,6 +30,8 @@ HIDDEN = "refs/heads/secret-project"
 class WholeNameRule:
     name = "whole_name"
     category = Category.TOKEN
+    needs = ()
+    same_line = False
 
     def __init__(self) -> None:
         self.calls = 0

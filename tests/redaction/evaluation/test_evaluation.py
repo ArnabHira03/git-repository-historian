@@ -20,8 +20,7 @@ from tests.redaction.evaluation.planted import FORMS, SEEDS, Part, generic_cases
 from tests.redaction.secrets import ALNUM, Planted, planted_secrets
 
 PART = Part.DEVELOPMENT
-FIRST_GENERIC_RATE = 0.688
-MISSED_IN_NAMES = {"artifactory"}
+GENERIC_TARGET = 0.9
 NAME_SAFE = frozenset(ALNUM + "-_.")
 
 
@@ -43,16 +42,14 @@ def test_every_supported_token_and_key_is_removed() -> None:
         } == dict.fromkeys(scores, 0)
 
 
-def test_tokens_are_removed_next_to_other_characters_except_known_gaps() -> None:
+def test_tokens_are_removed_next_to_other_characters() -> None:
     scores = accuracy.score_places(PART)
-    assert {name for name, score in scores.items() if score.removed < score.total} == (
-        MISSED_IN_NAMES
-    )
+    assert {name for name, score in scores.items() if score.removed < score.total} == set()
 
 
-def test_generic_passwords_do_not_fall_below_the_first_measurement() -> None:
+def test_generic_passwords_meet_the_target() -> None:
     found = accuracy.score_generic(generic_cases(PART)).supported
-    assert found.removed / found.total >= FIRST_GENERIC_RATE
+    assert found.removed / found.total >= GENERIC_TARGET
 
 
 def test_harmless_lines_stay_within_the_limit() -> None:
@@ -91,8 +88,7 @@ def test_reports_on_history_never_contain_a_removed_value(repo: TestRepo, tmp_pa
 
 def usable_in_names(item: Planted) -> bool:
     return (
-        item.detector not in MISSED_IN_NAMES
-        and item.text == item.secret
+        item.text == item.secret
         and NAME_SAFE.issuperset(item.secret)
         and not item.secret.endswith(".")
     )

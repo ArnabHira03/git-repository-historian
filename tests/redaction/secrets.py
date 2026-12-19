@@ -107,4 +107,8 @@ def planted_secrets(seed: int = 7) -> list[Planted]:
         add("keyword", label, pick(ALNUM, 18), template)
     add("keyword", "spaces", f"{pick(ALNUM, 8)} {pick(ALNUM, 8)}", 'password = "{}"')
     add("keyword", "escaped", f'{pick(ALNUM, 8)}\\"{pick(ALNUM, 8)}', 'password = "{}"')
+    add("artifactory_in_names", "path", "AKCp8" + pick(ALNUM, 60), "data/{}.txt")
+    add("artifactory_in_names", "password", "AP6x7Y" + pick(ALNUM, 30), "fix-{}-done")
+    add("fine_grained_token", "token", f"github_pat_{pick(ALNUM, 22)}_{pick(ALNUM, 59)}")
+    add("npm_anywhere", "token", "npm_" + pick(ALNUM, 36))
     return found
