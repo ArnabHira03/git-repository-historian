@@ -1,0 +1,213 @@
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from enum import StrEnum
+from types import MappingProxyType
+from typing import Final
+
+from git_repository_historian.models import (
+    Certainty,
+    Commit,
+    CommitReference,
+    FileChange,
+    FilePatch,
+    Gap,
+    HeadChange,
+    HeadState,
+    Hunk,
+    Identity,
+    LimitRecord,
+    Message,
+    PatchLine,
+    PatchResult,
+    Person,
+    ReaderWarning,
+    Ref,
+    RefChange,
+    RefChanges,
+    RefPosition,
+    RefsResult,
+    RepoPath,
+    Snapshot,
+    StreamSummary,
+)
+from git_repository_historian.redaction.models import Category
+
+
+class Level(StrEnum):
+    LOCAL = "local"
+    EXTERNAL = "external"
+
+
+@dataclass(frozen=True, slots=True)
+class Policy:
+    level: Level
+    categories: frozenset[Category]
+    available: bool
+
+
+_SECRETS: Final = frozenset(
+    {
+        Category.PRIVATE_KEY,
+        Category.TOKEN,
+        Category.PASSWORD,
+        Category.ENVIRONMENT_VALUE,
+        Category.USER_PATTERN,
+    }
+)
+
+LOCAL_POLICY: Final = Policy(Level.LOCAL, _SECRETS, available=True)
+EXTERNAL_POLICY: Final = Policy(Level.EXTERNAL, frozenset(Category), available=False)
+
+
+class FieldDecision(StrEnum):
+    SCAN = "scan"
+    COPY = "copy"
+    FINGERPRINT = "fingerprint"
+    DROP = "drop"
+    CONVERT = "convert"
+
+
+_SCAN: Final = FieldDecision.SCAN
+_COPY: Final = FieldDecision.COPY
+_FINGERPRINT: Final = FieldDecision.FINGERPRINT
+_DROP: Final = FieldDecision.DROP
+_CONVERT: Final = FieldDecision.CONVERT
+
+FIELD_DECISIONS: Final[Mapping[type, Mapping[str, FieldDecision]]] = MappingProxyType(
+    {
+        LimitRecord: {"kind": _COPY, "value": _COPY, "affected": _SCAN},
+        Gap: {"cause": _COPY, "affected": _SCAN, "object_ids": _COPY, "limit": _CONVERT},
+        Certainty: {"completeness": _COPY, "reasons": _CONVERT},
+        ReaderWarning: {"code": _COPY, "message": _SCAN, "object_id": _COPY},
+        RepoPath: {"raw": _DROP, "text": _FINGERPRINT, "altered": _COPY},
+        Message: {
+            "text": _SCAN,
+            "altered": _COPY,
+            "truncation": _CONVERT,
+            "original_size": _COPY,
+        },
+        RefPosition: {
+            "name": _FINGERPRINT,
+            "kind": _COPY,
+            "target": _COPY,
+            "symbolic_target": _FINGERPRINT,
+        },
+        HeadState: {"sha": _COPY, "symbolic_target": _FINGERPRINT, "detached": _COPY},
+        Snapshot: {
+            "object_format": _COPY,
+            "head": _CONVERT,
+            "refs": _CONVERT,
+            "shallow_boundary": _COPY,
+            "mailmap_blob": _COPY,
+            "certainty": _CONVERT,
+            "warnings": _CONVERT,
+        },
+        Ref: {
+            "name": _FINGERPRINT,
+            "kind": _COPY,
+            "target": _COPY,
+            "target_type": _COPY,
+            "peeled_commit": _COPY,
+            "tag_message": _CONVERT,
+            "symbolic_target": _FINGERPRINT,
+        },
+        RefsResult: {
+            "head": _CONVERT,
+            "refs": _CONVERT,
+            "certainty": _CONVERT,
+            "warnings": _CONVERT,
+        },
+        Identity: {"name": _SCAN, "email": _SCAN, "altered": _COPY},
+        Person: {"raw": _CONVERT, "mapped": _CONVERT, "when": _COPY},
+        FileChange: {
+            "kind": _COPY,
+            "old_path": _CONVERT,
+            "new_path": _CONVERT,
+            "old_mode": _COPY,
+            "new_mode": _COPY,
+            "old_object": _COPY,
+            "new_object": _COPY,
+            "score": _COPY,
+            "added_lines": _COPY,
+            "deleted_lines": _COPY,
+            "line_counts_missing": _COPY,
+        },
+        CommitReference: {"kind": _COPY, "object_id": _COPY, "available": _COPY},
+        Commit: {
+            "sha": _COPY,
+            "tree": _COPY,
+            "parents": _COPY,
+            "author": _CONVERT,
+            "committer": _CONVERT,
+            "message": _CONVERT,
+            "changes": _CONVERT,
+            "changes_base": _COPY,
+            "changes_unknown": _COPY,
+            "changes_total": _COPY,
+            "changes_truncation": _CONVERT,
+            "rename_detection": _COPY,
+            "missing_parents": _COPY,
+            "references": _CONVERT,
+            "gaps": _CONVERT,
+            "warnings": _CONVERT,
+        },
+        StreamSummary: {
+            "delivered": _COPY,
+            "last_delivered": _COPY,
+            "certainty": _CONVERT,
+            "warnings": _CONVERT,
+        },
+        RefChange: {
+            "name": _FINGERPRINT,
+            "kind": _COPY,
+            "change": _COPY,
+            "old_target": _COPY,
+            "new_target": _COPY,
+        },
+        HeadChange: {"old": _CONVERT, "new": _CONVERT},
+        RefChanges: {
+            "changes": _CONVERT,
+            "head_change": _CONVERT,
+            "newly_reachable": _COPY,
+            "newly_unreachable": _COPY,
+            "full_read_required": _COPY,
+            "mailmap_changed": _COPY,
+            "certainty": _CONVERT,
+            "warnings": _CONVERT,
+        },
+        PatchLine: {
+            "kind": _COPY,
+            "content": _SCAN,
+            "old_number": _COPY,
+            "new_number": _COPY,
+        },
+        Hunk: {
+            "old_start": _COPY,
+            "old_count": _COPY,
+            "new_start": _COPY,
+            "new_count": _COPY,
+            "section": _SCAN,
+            "lines": _CONVERT,
+        },
+        FilePatch: {
+            "change": _CONVERT,
+            "binary": _COPY,
+            "hunks": _CONVERT,
+            "raw": _DROP,
+            "truncation": _CONVERT,
+            "content_missing": _COPY,
+            "too_large": _COPY,
+        },
+        PatchResult: {
+            "commit": _COPY,
+            "parent": _COPY,
+            "parent_number": _COPY,
+            "files": _CONVERT,
+            "certainty": _CONVERT,
+            "truncation": _CONVERT,
+            "warnings": _CONVERT,
+        },
+    }
+)
