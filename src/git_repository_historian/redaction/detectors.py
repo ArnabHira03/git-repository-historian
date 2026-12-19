@@ -210,6 +210,10 @@ def _grouped(
     return _detector(name, patterns, rules)
 
 
+def _has_jwt_header(token: str) -> bool:
+    return JwtTokenDetector.is_formally_valid(token.split(".", 1)[0])
+
+
 _ARTIFACTORY: Final = ArtifactoryDetector.denylist
 _AWS: Final = AWSKeyDetector.denylist
 _AZURE: Final = AzureStorageKeyDetector.denylist
@@ -245,7 +249,7 @@ DETECTORS: Final[tuple[Detector, ...]] = (
     _detector(
         "jwt",
         _JWT,
-        [PatternRule(_JWT[0], tail=_JWT_TAIL, accept=JwtTokenDetector.is_formally_valid)],
+        [PatternRule(_JWT[0], tail=_JWT_TAIL, accept=_has_jwt_header)],
     ),
     _grouped("mailchimp", MailchimpDetector.denylist, 0),
     _grouped("npm", NpmDetector.denylist, 1),

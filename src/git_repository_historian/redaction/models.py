@@ -40,6 +40,7 @@ class Category(StrEnum):
     PASSWORD = "password"
     ENVIRONMENT_VALUE = "environment_value"
     USER_PATTERN = "user_pattern"
+    UNFINISHED_TEXT = "unfinished_text"
     EMAIL = "email"
     PHONE_NUMBER = "phone_number"
     CARD_NUMBER = "card_number"

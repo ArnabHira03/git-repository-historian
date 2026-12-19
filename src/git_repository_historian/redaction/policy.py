@@ -32,6 +32,7 @@ from git_repository_historian.models import (
     Snapshot,
     StreamSummary,
 )
+from git_repository_historian.reader.limits import KIB, MIB
 from git_repository_historian.redaction.models import Category
 
 
@@ -54,11 +55,25 @@ _SECRETS: Final = frozenset(
         Category.PASSWORD,
         Category.ENVIRONMENT_VALUE,
         Category.USER_PATTERN,
+        Category.UNFINISHED_TEXT,
     }
 )
 
 LOCAL_POLICY: Final = Policy(Level.LOCAL, _SECRETS, available=True)
 EXTERNAL_POLICY: Final = Policy(Level.EXTERNAL, frozenset(Category), available=False)
+
+
+@dataclass(frozen=True, slots=True)
+class RedactionLimits:
+    field_characters: int = MIB
+    piece_characters: int = 16 * KIB
+    overlap_characters: int = 2 * KIB
+    field_seconds: float = 10.0
+    patch_seconds: float = 60.0
+
+    def __post_init__(self) -> None:
+        if not 0 < 4 * self.overlap_characters <= self.piece_characters:
+            raise ValueError("pieces must be at least four times the overlap")
 
 
 class FieldDecision(StrEnum):
