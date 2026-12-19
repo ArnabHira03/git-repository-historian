@@ -38,6 +38,7 @@ class LimitKind(StrEnum):
     RENAME_DETECTION = "rename_detection"
     COMMAND_OUTPUT = "command_output"
     SMALL_FILE_SIZE = "small_file_size"
+    COMMIT_PATHS = "commit_paths"
     CANDIDATE_PATHS = "candidate_paths"
     ERROR_OUTPUT = "error_output"
     PROCESS_SLOTS = "process_slots"
@@ -123,6 +124,10 @@ def decode_text(raw: bytes) -> tuple[str, bool]:
         return raw.decode("utf-8", errors="replace"), True
 
 
+def original_bytes(text: str, raw: bytes | None) -> bytes:
+    return text.encode("utf-8") if raw is None else raw
+
+
 @dataclass(frozen=True, slots=True)
 class RepoPath:
     raw: bytes
@@ -196,6 +201,12 @@ class RefPosition:
     kind: RefKind
     target: str | None
     symbolic_target: str | None = None
+    name_raw: bytes | None = None
+    symbolic_target_raw: bytes | None = None
+
+    @property
+    def name_bytes(self) -> bytes:
+        return original_bytes(self.name, self.name_raw)
 
 
 @dataclass(frozen=True, slots=True)
@@ -203,6 +214,7 @@ class HeadState:
     sha: str | None
     symbolic_target: str | None
     detached: bool
+    symbolic_target_raw: bytes | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -225,6 +237,12 @@ class Ref:
     peeled_commit: str | None
     tag_message: Message | None = None
     symbolic_target: str | None = None
+    name_raw: bytes | None = None
+    symbolic_target_raw: bytes | None = None
+
+    @property
+    def name_bytes(self) -> bytes:
+        return original_bytes(self.name, self.name_raw)
 
 
 @dataclass(frozen=True, slots=True)
@@ -412,6 +430,11 @@ class RefChange:
     change: RefChangeKind
     old_target: str | None
     new_target: str | None
+    name_raw: bytes | None = None
+
+    @property
+    def name_bytes(self) -> bytes:
+        return original_bytes(self.name, self.name_raw)
 
 
 @dataclass(frozen=True, slots=True)
@@ -712,3 +735,10 @@ class FileContent:
     size: int
     certainty: Certainty = COMPLETE
     warnings: tuple[ReaderWarning, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class CommitPaths:
+    commit: str
+    parents: tuple[str, ...]
+    paths: tuple[bytes, ...]

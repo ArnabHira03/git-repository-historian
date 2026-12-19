@@ -215,6 +215,8 @@ def read_refs(context: RepoContext, snapshot: Snapshot) -> RefsResult:
                 peeled_commit=peeled,
                 tag_message=message,
                 symbolic_target=position.symbolic_target,
+                name_raw=position.name_raw,
+                symbolic_target_raw=position.symbolic_target_raw,
             )
         )
     return RefsResult(

@@ -170,22 +170,26 @@ def _history_gaps(
         state.reasons.add(FullReadReason.HISTORY_INCOMPLETE)
 
 
+def _change(ref: Ref, kind: RefChangeKind, old: str | None, new: str | None) -> RefChange:
+    return RefChange(ref.name, ref.kind, kind, old, new, ref.name_raw)
+
+
 def _compare(
     context: RepoContext, old_refs: RefsResult, new_refs: RefsResult, state: _State
 ) -> tuple[RefChange, ...]:
-    old = {r.name: r for r in old_refs.refs if r.kind is not RefKind.HEAD}
-    new = {r.name: r for r in new_refs.refs if r.kind is not RefKind.HEAD}
+    old = {r.name_bytes: r for r in old_refs.refs if r.kind is not RefKind.HEAD}
+    new = {r.name_bytes: r for r in new_refs.refs if r.kind is not RefKind.HEAD}
     changes: list[RefChange] = []
-    for name in sorted(old.keys() | new.keys()):
-        before = old.get(name)
-        after = new.get(name)
+    for key in sorted(old.keys() | new.keys()):
+        before = old.get(key)
+        after = new.get(key)
         if before is None and after is not None:
-            changes.append(RefChange(name, after.kind, RefChangeKind.ADDED, None, after.target))
+            changes.append(_change(after, RefChangeKind.ADDED, None, after.target))
         elif after is None and before is not None:
-            changes.append(RefChange(name, before.kind, RefChangeKind.DELETED, before.target, None))
+            changes.append(_change(before, RefChangeKind.DELETED, before.target, None))
         elif before is not None and after is not None and before.target != after.target:
             kind = _movement(context, before, after, state)
-            changes.append(RefChange(name, after.kind, kind, before.target, after.target))
+            changes.append(_change(after, kind, before.target, after.target))
     return tuple(changes)
 
 

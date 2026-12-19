@@ -11,6 +11,7 @@ from git_repository_historian.models import (
     BlameResult,
     BranchStatusResult,
     CommitDetail,
+    CommitPaths,
     FileContent,
     FileHistoryResult,
     InspectResult,
@@ -33,6 +34,7 @@ from git_repository_historian.reader._files import file_at
 from git_repository_historian.reader._landed import landed_evidence
 from git_repository_historian.reader._line_history import line_history
 from git_repository_historian.reader._patch import read_patch
+from git_repository_historian.reader._paths import paths_at
 from git_repository_historian.reader._ref_changes import ref_changes
 from git_repository_historian.reader._refs import (
     CommitCount,
@@ -198,6 +200,12 @@ class LocalGitReader:
         self._begin(snapshot, "file at")
         result = file_at(self._context, snapshot, path, revision)
         self._end(snapshot, "file at")
+        return result
+
+    def paths_at(self, snapshot: Snapshot, revision: str) -> CommitPaths:
+        self._begin(snapshot, "paths at")
+        result = paths_at(self._context, snapshot, revision)
+        self._end(snapshot, "paths at")
         return result
 
     def file_history(

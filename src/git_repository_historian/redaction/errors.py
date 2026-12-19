@@ -34,6 +34,19 @@ class ExternalLevelUnavailableError(RedactionError):
         super().__init__("the external redaction level is not available yet")
 
 
+class KeyStoreError(RedactionError):
+    pass
+
+
+class KeyMissingError(KeyStoreError):
+    def __init__(self) -> None:
+        super().__init__("the fingerprint key for this repository is missing")
+
+
+class KeyRefusedError(KeyStoreError):
+    pass
+
+
 class RedactedReadError(RedactionError):
     def __init__(
         self,

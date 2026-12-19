@@ -465,6 +465,14 @@ def cmd_ls_tree_entry(commit: str, path: str | bytes) -> GitCommand:
     )
 
 
+def cmd_ls_tree_paths(commit: str) -> GitCommand:
+    return _command(
+        "ls_tree_paths",
+        "ls-tree",
+        ("-r", "-z", "--name-only", "--full-tree", _oid(commit)),
+    )
+
+
 def cmd_blame(
     commit: str,
     path: str | bytes,
@@ -546,6 +554,7 @@ TEMPLATES = (
     cmd_log_file_history,
     cmd_log_line_history,
     cmd_ls_tree_entry,
+    cmd_ls_tree_paths,
     cmd_blame,
     cmd_reflog_latest,
 )

@@ -26,6 +26,7 @@ class Limits:
     command_output_bytes: int = 64 * MIB
     small_file_bytes: int = MIB
     candidate_paths_per_step: int = 20
+    paths_per_commit: int = 1_000_000
     error_output_bytes: int = 64 * KIB
     git_processes: int = 2
     busy_wait_seconds: float = 30.0

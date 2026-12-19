@@ -108,8 +108,15 @@ FIELD_DECISIONS: Final[Mapping[type, Mapping[str, FieldDecision]]] = MappingProx
             "kind": _COPY,
             "target": _COPY,
             "symbolic_target": _FINGERPRINT,
+            "name_raw": _DROP,
+            "symbolic_target_raw": _DROP,
         },
-        HeadState: {"sha": _COPY, "symbolic_target": _FINGERPRINT, "detached": _COPY},
+        HeadState: {
+            "sha": _COPY,
+            "symbolic_target": _FINGERPRINT,
+            "detached": _COPY,
+            "symbolic_target_raw": _DROP,
+        },
         Snapshot: {
             "object_format": _COPY,
             "head": _CONVERT,
@@ -127,6 +134,8 @@ FIELD_DECISIONS: Final[Mapping[type, Mapping[str, FieldDecision]]] = MappingProx
             "peeled_commit": _COPY,
             "tag_message": _CONVERT,
             "symbolic_target": _FINGERPRINT,
+            "name_raw": _DROP,
+            "symbolic_target_raw": _DROP,
         },
         RefsResult: {
             "head": _CONVERT,
@@ -180,6 +189,7 @@ FIELD_DECISIONS: Final[Mapping[type, Mapping[str, FieldDecision]]] = MappingProx
             "change": _COPY,
             "old_target": _COPY,
             "new_target": _COPY,
+            "name_raw": _DROP,
         },
         HeadChange: {"old": _CONVERT, "new": _CONVERT},
         RefChanges: {

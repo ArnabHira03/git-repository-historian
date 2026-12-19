@@ -205,6 +205,15 @@ def test_file_at(pair: Pair) -> None:
         agree(full, result, pair.cause)
 
 
+def test_paths_at(pair: Pair) -> None:
+    full = pair.full.paths_at(pair.full_snapshot, "HEAD")
+    if pair.kind == "treeless":
+        with pytest.raises(MissingObjectError):
+            pair.other.paths_at(pair.snapshot, "HEAD")
+        return
+    assert call(lambda: pair.other.paths_at(pair.snapshot, "HEAD")) == full
+
+
 def test_blame(pair: Pair) -> None:
     for path in FILES:
         full = pair.full.blame(pair.full_snapshot, path)
