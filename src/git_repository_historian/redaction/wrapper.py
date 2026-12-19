@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Callable, Iterable, Iterator, Sequence
+from collections.abc import Callable, Generator, Iterable, Iterator, Mapping, Sequence
 from pathlib import Path
 from types import TracebackType
 from typing import TypeVar
 
-from git_repository_historian.models import CommitDetail
+from git_repository_historian.models import CommitDetail, PatchEntry
 from git_repository_historian.reader.errors import FailureClass, ReaderError
 from git_repository_historian.reader.limits import Limits
 from git_repository_historian.reader.local import CommitStream, LocalGitReader
@@ -23,6 +23,7 @@ from git_repository_historian.redaction.models import (
     IdentifierType,
     LookupFailure,
     RedactedCommit,
+    RedactedPatchEntry,
     RedactedPatchResult,
     RedactedRefChanges,
     RedactedRefsResult,
@@ -36,6 +37,7 @@ from git_repository_historian.redaction.policy import (
     RedactionLimits,
     policy_version,
 )
+from git_repository_historian.redaction.restore import Renewer
 from git_repository_historian.redaction.settings import load_settings
 
 T = TypeVar("T")
@@ -113,10 +115,36 @@ class RedactedCommitStream:
             self._summary = self._converter.summary(summary)
 
 
-class RedactingReader:
+class OpenedRepository:
     def __init__(
         self,
         path: str | os.PathLike[str],
+        *,
+        allow_paths: Iterable[str | os.PathLike[str]] = (),
+        limits: Limits | None = None,
+        git_path: str | os.PathLike[str] | None = None,
+    ) -> None:
+        self._reader = _safely(
+            lambda: LocalGitReader(path, allow_paths=allow_paths, limits=limits, git_path=git_path)
+        )
+
+    @property
+    def reader(self) -> LocalGitReader:
+        return self._reader
+
+    @property
+    def shared_folder(self) -> Path:
+        return Path(os.path.realpath(self._reader.common_dir))
+
+    @property
+    def folders(self) -> tuple[Path, ...]:
+        return (self._reader.top, self._reader.git_dir, self._reader.common_dir)
+
+
+class RedactingReader:
+    def __init__(
+        self,
+        path: str | os.PathLike[str] | OpenedRepository,
         *,
         repository_id: str | None = None,
         key_folder: Path | None = None,
@@ -126,17 +154,19 @@ class RedactingReader:
         redaction_limits: RedactionLimits | None = None,
         git_path: str | os.PathLike[str] | None = None,
     ) -> None:
-        reader = _safely(
-            lambda: LocalGitReader(path, allow_paths=allow_paths, limits=limits, git_path=git_path)
+        opened = (
+            path
+            if isinstance(path, OpenedRepository)
+            else OpenedRepository(path, allow_paths=allow_paths, limits=limits, git_path=git_path)
         )
-        outside = (reader.top, reader.git_dir, reader.common_dir)
+        outside = opened.folders
         keys = KeyStore(key_folder, outside=outside)
         chosen = redaction_limits or RedactionLimits()
         settings = load_settings(
             settings_folder, keys, outside=outside, piece_characters=chosen.piece_characters
         )
         self._repository_id = keys.create() if repository_id is None else repository_id
-        self._reader = reader
+        self._reader = opened.reader
         self._cleaner = Cleaner(
             Redactor(
                 chosen,
@@ -228,6 +258,33 @@ class RedactingReader:
             return Converter(self._cleaner, stand_ins.names).patch(result)
 
         return _safely(read)
+
+    def patches(
+        self, snapshot: RedactedSnapshot, commits: Sequence[str]
+    ) -> Generator[RedactedPatchEntry, None, None]:
+        _check_snapshot(snapshot, "patches")
+
+        def start() -> tuple[Generator[PatchEntry, None, None], Mapping[str, SafeName]]:
+            stand_ins = StandIns(self._cleaner, snapshot)
+            return self._reader.patches(stand_ins.snapshot(snapshot), commits), stand_ins.names
+
+        return self._entries(*_safely(start))
+
+    def _entries(
+        self, source: Generator[PatchEntry, None, None], names: Mapping[str, SafeName]
+    ) -> Generator[RedactedPatchEntry, None, None]:
+        def following() -> RedactedPatchEntry | None:
+            entry = next(source, None)
+            return None if entry is None else Converter(self._cleaner, names).patch_entry(entry)
+
+        try:
+            while (found := _safely(following)) is not None:
+                yield found
+        finally:
+            _safely(source.close)
+
+    def renew(self, commit: RedactedCommit) -> RedactedCommit:
+        return _safely(lambda: Renewer(self._cleaner).commit(commit))
 
 
 def _check_snapshot(snapshot: RedactedSnapshot, operation: str) -> None:

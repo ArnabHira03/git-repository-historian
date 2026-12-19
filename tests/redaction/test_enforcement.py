@@ -10,7 +10,7 @@ import git_repository_historian
 
 PACKAGE = Path(git_repository_historian.__file__).parent
 READER_USERS = {"cli.py"}
-SEAL_USERS = {"redaction/models.py", "redaction/convert.py"}
+SEAL_USERS = {"redaction/models.py", "redaction/convert.py", "redaction/restore.py"}
 
 
 def names_used(path: Path) -> set[str]:
@@ -42,7 +42,7 @@ def test_only_redaction_and_cli_use_the_raw_reader() -> None:
     assert outside <= READER_USERS
 
 
-def test_only_the_converter_creates_redacted_values() -> None:
+def test_only_the_converter_and_restore_create_redacted_values() -> None:
     assert users_of("SEAL") <= SEAL_USERS
 
 

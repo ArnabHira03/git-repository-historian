@@ -23,6 +23,7 @@ from git_repository_historian.models import (
     Identity,
     LimitRecord,
     Message,
+    PatchEntry,
     PatchLine,
     PatchResult,
     Person,
@@ -263,5 +264,6 @@ FIELD_DECISIONS: Final[Mapping[type, Mapping[str, FieldDecision]]] = MappingProx
             "truncation": _CONVERT,
             "warnings": _CONVERT,
         },
+        PatchEntry: {"commit": _COPY, "result": _CONVERT, "skipped": _COPY},
     }
 )

@@ -17,6 +17,7 @@ ROOTS = (
     reader.RefsResult,
     reader.RefChanges,
     reader.PatchResult,
+    reader.PatchEntry,
 )
 
 COUNTERPARTS: dict[type, type] = {
@@ -44,6 +45,7 @@ COUNTERPARTS: dict[type, type] = {
     reader.Hunk: redacted.RedactedHunk,
     reader.FilePatch: redacted.RedactedFilePatch,
     reader.PatchResult: redacted.RedactedPatchResult,
+    reader.PatchEntry: redacted.RedactedPatchEntry,
 }
 
 COPIED_TEXT = {
@@ -71,6 +73,7 @@ COPIED_TEXT = {
     (reader.RefChanges, "newly_unreachable"),
     (reader.PatchResult, "commit"),
     (reader.PatchResult, "parent"),
+    (reader.PatchEntry, "commit"),
 }
 
 LEAVES = {reader.RepoPath, reader.Message}

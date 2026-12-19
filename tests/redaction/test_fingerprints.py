@@ -209,3 +209,14 @@ def test_default_folder(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None
     assert default_key_folder() == expected
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg"))
     assert default_key_folder() == tmp_path / "xdg" / "git-repository-historian" / "keys"
+
+
+def test_deleted_key_is_gone(store: KeyStore, tmp_path: Path) -> None:
+    first, second = store.create(), store.create()
+    store.delete(first)
+    store.delete(first)
+    with pytest.raises(KeyMissingError):
+        store.load(first)
+    store.load(second)
+    with pytest.raises(KeyRefusedError):
+        store.delete("../user")

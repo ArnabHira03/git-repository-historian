@@ -82,10 +82,14 @@ class Fingerprinter:
         return hmac.compare_digest(fingerprint, self.fingerprint(identifier, name))
 
 
-def default_key_folder() -> Path:
+def application_data_folder() -> Path:
     configured = Path(os.environ.get("XDG_DATA_HOME", ""))
     base = configured if configured.is_absolute() else Path.home() / ".local" / "share"
-    return base / APPLICATION_FOLDER / "keys"
+    return base / APPLICATION_FOLDER
+
+
+def default_key_folder() -> Path:
+    return application_data_folder() / "keys"
 
 
 def _check_owner(info: os.stat_result, what: str) -> None:
@@ -124,6 +128,22 @@ class KeyStore:
         if found is None:
             raise KeyMissingError
         return found
+
+    def delete(self, repository_id: str) -> None:
+        if _REPOSITORY_ID.fullmatch(repository_id) is None:
+            raise KeyRefusedError("the repository ID is not valid")
+        try:
+            with self._opened() as folder:
+                os.unlink(repository_id, dir_fd=folder)
+                os.fsync(folder)
+        except FileNotFoundError:
+            return
+        except OSError:
+            failed = True
+        else:
+            failed = False
+        if failed:
+            raise KeyStoreError("a fingerprint key could not be deleted")
 
     def _save(self, name: str) -> None:
         try:
