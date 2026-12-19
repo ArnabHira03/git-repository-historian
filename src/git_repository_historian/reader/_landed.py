@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 
 from git_repository_historian.models import (
     COMPLETE,
@@ -37,6 +37,7 @@ from git_repository_historian.reader.coverage import (
     partial,
     shallow_gap,
 )
+from git_repository_historian.reader.dates import read_date
 from git_repository_historian.reader.errors import (
     BusyError,
     DamagedObjectError,
@@ -58,7 +59,6 @@ from git_repository_historian.reader.git import (
 
 OPERATION = "landed evidence"
 BATCH_SIZE = 5000
-_OFFSET = re.compile(rb"[+-][0-9]{4}")
 _REVERT = re.compile(rb"This reverts commit ([0-9a-f]+)\.?")
 
 
@@ -238,14 +238,9 @@ def _committer_date(lines: Iterable[bytes]) -> datetime:
         if not line.startswith(b"committer "):
             continue
         parts = line.rsplit(b" ", 2)
-        if len(parts) == 3 and parts[1].isdigit() and _OFFSET.fullmatch(parts[2]):
-            sign = -1 if parts[2][:1] == b"-" else 1
-            minutes = int(parts[2][1:3]) * 60 + int(parts[2][3:5])
-            zone = timezone(timedelta(minutes=sign * minutes))
-            try:
-                return datetime.fromtimestamp(int(parts[1]), tz=zone)
-            except (OverflowError, OSError, ValueError):
-                break
+        date = read_date(parts[1], parts[2]) if len(parts) == 3 else None
+        if date is not None:
+            return date
         break
     raise ParseError("commit has no readable committer date", operation=OPERATION)
 

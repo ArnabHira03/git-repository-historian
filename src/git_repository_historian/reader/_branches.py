@@ -1,8 +1,7 @@
 from __future__ import annotations
 
-import re
 from collections.abc import Iterable
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 
 from git_repository_historian.models import (
     COMPLETE,
@@ -41,6 +40,7 @@ from git_repository_historian.reader.coverage import (
     shallow_gap,
     unknown,
 )
+from git_repository_historian.reader.dates import read_date
 from git_repository_historian.reader.errors import (
     DamagedObjectError,
     MissingObjectError,
@@ -56,7 +56,6 @@ from git_repository_historian.reader.git import (
 STATUS_OPERATION = "branch status"
 CONTAINING_OPERATION = "refs containing"
 _BRANCH_PREFIXES = ("refs/heads/", "refs/remotes/")
-_OFFSET = re.compile(rb"[+-][0-9]{4}")
 
 
 def _shallow_ids(context: RepoContext, snapshot: Snapshot) -> tuple[str, ...]:
@@ -130,14 +129,9 @@ def _committer_date(item: ObjectData) -> datetime:
         if not line.startswith(b"committer "):
             continue
         parts = line.rsplit(b" ", 2)
-        if len(parts) == 3 and parts[1].isdigit() and _OFFSET.fullmatch(parts[2]):
-            sign = -1 if parts[2][:1] == b"-" else 1
-            minutes = int(parts[2][1:3]) * 60 + int(parts[2][3:5])
-            zone = timezone(timedelta(minutes=sign * minutes))
-            try:
-                return datetime.fromtimestamp(int(parts[1]), tz=zone)
-            except (OverflowError, OSError, ValueError):
-                break
+        date = read_date(parts[1], parts[2]) if len(parts) == 3 else None
+        if date is not None:
+            return date
         break
     raise ParseError("commit has no readable committer date", operation=STATUS_OPERATION)
 
