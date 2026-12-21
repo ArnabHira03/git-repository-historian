@@ -19,8 +19,19 @@ from git_repository_historian.redaction.models import (
     SafeName,
 )
 from git_repository_historian.redaction.restore import restore
-from git_repository_historian.store.database import guarded, open_database, read_meta, transaction
-from git_repository_historian.store.errors import IndexDamagedError, SearchRequestError
+from git_repository_historian.store.aggregates import ReadView
+from git_repository_historian.store.database import (
+    guarded,
+    open_database,
+    read_meta,
+    read_revision,
+    transaction,
+)
+from git_repository_historian.store.errors import (
+    IndexDamagedError,
+    SearchRequestError,
+    ViewOpenError,
+)
 from git_repository_historian.store.location import Current, IndexFolder
 from git_repository_historian.store.models import (
     CodeMatch,
@@ -37,7 +48,9 @@ from git_repository_historian.store.models import (
     PathMatch,
     RefsFound,
     Relatives,
+    Stamp,
     StoredCommit,
+    ViewState,
     Visibility,
 )
 from git_repository_historian.store.records import (
@@ -135,6 +148,7 @@ class HistoryIndex:
         self._lease = lease
         self._current = current
         self._outdated = outdated
+        self._viewing = False
         self.notes = notes
         path = folder.file(current.name)
         folder.check_file(path)
@@ -164,12 +178,28 @@ class HistoryIndex:
 
     @contextmanager
     def _reading(self) -> Iterator[sqlite3.Connection]:
+        if self._viewing:
+            raise ViewOpenError
         try:
             with guarded(), transaction(self._connection, writing=False):
                 yield self._connection
         except IndexDamagedError:
             self._folder.mark_damaged(self._current.name)
             raise
+
+    @contextmanager
+    def read_view(self) -> Iterator[ReadView]:
+        with self._reading() as connection:
+            self._viewing = True
+            try:
+                stamp = Stamp(self._current.name, read_revision(connection))
+                view = ReadView(connection, ViewState(self._state(), stamp))
+                try:
+                    yield view
+                finally:
+                    view.close()
+            finally:
+                self._viewing = False
 
     @property
     def repository_id(self) -> str:

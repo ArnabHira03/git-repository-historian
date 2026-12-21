@@ -35,3 +35,13 @@ class UnsupportedDatabaseError(StoreError):
 
 class SearchRequestError(StoreError):
     pass
+
+
+class ViewClosedError(StoreError):
+    def __init__(self) -> None:
+        super().__init__("the read view is closed")
+
+
+class ViewOpenError(StoreError):
+    def __init__(self) -> None:
+        super().__init__("a read view is open on this index")

@@ -19,6 +19,7 @@ MINIMUM_SQLITE: Final = (3, 43, 0)
 WAIT_SECONDS: Final = 10.0
 _DAMAGE: Final = frozenset({sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB})
 _PRIMARY: Final = 0xFF
+REVISION: Final = "revision"
 
 
 @contextmanager
@@ -103,11 +104,30 @@ def transaction(connection: sqlite3.Connection, *, writing: bool = True) -> Iter
     connection.execute("BEGIN IMMEDIATE" if writing else "BEGIN")
     try:
         yield
+        if writing:
+            _advance(connection)
     except BaseException:
         if connection.in_transaction:
             connection.execute("ROLLBACK")
         raise
     connection.execute("COMMIT")
+
+
+def _advance(connection: sqlite3.Connection) -> None:
+    connection.execute(
+        "INSERT INTO meta (name, value) VALUES (?, '1') "
+        "ON CONFLICT (name) DO UPDATE SET value = CAST(value AS INTEGER) + 1",
+        (REVISION,),
+    )
+
+
+def read_revision(connection: sqlite3.Connection) -> int:
+    row = connection.execute("SELECT value FROM meta WHERE name = ?", (REVISION,)).fetchone()
+    if row is None:
+        return 0
+    if type(row[0]) is not str or not row[0].isascii() or not row[0].isdigit():
+        raise RestoreError
+    return int(row[0])
 
 
 def read_meta(connection: sqlite3.Connection) -> dict[str, str]:

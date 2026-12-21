@@ -7,7 +7,13 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Generic, TypeVar
 
-from git_repository_historian.models import ChangeKind, Completeness
+from git_repository_historian.models import (
+    ChangeKind,
+    CommitReferenceKind,
+    Completeness,
+    LineCountGap,
+    RenameDetection,
+)
 from git_repository_historian.redaction.models import (
     RedactedCertainty,
     RedactedCommit,
@@ -92,6 +98,153 @@ class IndexState:
     @property
     def code_complete(self) -> bool:
         return self.history_complete and self.coverage.not_fully_searched == 0
+
+
+@dataclass(frozen=True, slots=True)
+class Stamp:
+    database: str
+    revision: int
+
+
+@dataclass(frozen=True, slots=True)
+class ViewState:
+    index: IndexState
+    stamp: Stamp
+
+
+@dataclass(frozen=True, slots=True)
+class PathKey:
+    text: str | None
+    fingerprint: str | None = None
+
+    def __post_init__(self) -> None:
+        if self.text is None and self.fingerprint is None:
+            raise ValueError("a path key needs a text or a fingerprint")
+
+    @property
+    def hidden(self) -> bool:
+        return self.text is None
+
+
+@dataclass(frozen=True, slots=True)
+class Identity:
+    key: int
+    name: str | None
+    email: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class Selection:
+    paths: frozenset[PathKey] = frozenset()
+    folders: frozenset[str] = frozenset()
+    since: datetime | None = None
+    until: datetime | None = None
+    visibility: frozenset[Visibility] = frozenset({Visibility.REACHABLE})
+    merges: bool = False
+    leave_out_commits: frozenset[str] = frozenset()
+    leave_out_authors: frozenset[int] = frozenset()
+    leave_out_paths: frozenset[PathKey] = frozenset()
+
+    @property
+    def whole(self) -> bool:
+        return not self.paths and not self.folders
+
+
+@dataclass(frozen=True, slots=True)
+class ChangeRow:
+    kind: ChangeKind
+    old_path: PathKey | None
+    new_path: PathKey | None
+    score: int | None
+    added_lines: int | None
+    deleted_lines: int | None
+    line_counts_missing: LineCountGap | None
+
+
+@dataclass(frozen=True, slots=True)
+class CommitChanges:
+    commit: str
+    author: int
+    author_seconds: int
+    committer_seconds: int
+    merge: bool
+    visibility: Visibility
+    changes: tuple[ChangeRow, ...]
+    changes_total: int | None
+    changes_cut: bool
+    changes_unknown: bool
+    rename_detection: RenameDetection
+
+
+@dataclass(frozen=True, slots=True)
+class LineageRow:
+    commit: str
+    author_seconds: int
+    visibility: Visibility
+    kind: ChangeKind
+    old_path: PathKey | None
+    new_path: PathKey | None
+    rename_detection: RenameDetection
+
+
+@dataclass(frozen=True, slots=True)
+class CommitSize:
+    commit: str
+    author: int
+    author_seconds: int
+    files: int
+    lines: int
+    files_without_lines: int
+    changes_cut: bool
+
+
+@dataclass(frozen=True, slots=True)
+class AreaCommit:
+    commit: str
+    author: int
+    author_seconds: int
+    files: int
+    added_lines: int
+    deleted_lines: int
+    files_without_lines: int
+
+
+@dataclass(frozen=True, slots=True)
+class Reference:
+    commit: str
+    author_seconds: int
+    kind: CommitReferenceKind
+    target: str
+    available: bool | None
+    target_visibility: Visibility | None
+    target_author_seconds: int | None
+
+
+@dataclass(frozen=True, slots=True)
+class TagRow:
+    name: str | None
+    fingerprint: str | None
+    commit: str | None
+    visibility: Visibility | None
+    committer_seconds: int | None
+
+
+class LeftOut(StrEnum):
+    VISIBILITY = "visibility"
+    MERGE = "merge"
+    COMMIT = "commit"
+    AUTHOR = "author"
+    NO_CHANGES = "no_changes"
+
+
+@dataclass(frozen=True, slots=True)
+class Counted:
+    commits: int
+    left_out: Mapping[LeftOut, int]
+    changes_unknown: int
+    changes_cut: int
+    renames_limited: int
+    line_counts_missing: int
 
 
 @dataclass(frozen=True, slots=True)
