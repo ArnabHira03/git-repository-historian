@@ -12,6 +12,10 @@ from git_repository_historian.analysers.settings import (
     DEFAULT_NOISE,
     SETTINGS_FILE,
     AnalyserSettings,
+    DetectorRules,
+    LargeChangeRules,
+    ModuleSplitRules,
+    RestructureRules,
     load_settings,
     parse_ignore_list,
     parse_settings,
@@ -111,11 +115,49 @@ def test_float_half_life_and_absolute_ignore_path(tmp_path: Path) -> None:
         ("[analysers.leave_out]\nblame = []\n", "analysers.leave_out.blame"),
         ("[analysers.leave_out]\nownership = ['tests']\n", "analysers.leave_out.ownership"),
         ("[analysers.leave_out]\nownership = [1]\n", "analysers.leave_out.ownership"),
+        ("[analysers]\ndetectors = 1\n", "analysers.detectors must be a table"),
+        ("[analysers.detectors]\nblame = {}\n", "unknown key: analysers.detectors.blame"),
+        ("[analysers.detectors]\nrestructure = 1\n", "detectors.restructure must be a table"),
+        (
+            "[analysers.detectors.large_change]\nwidth = 1\n",
+            "unknown key: analysers.detectors.large_change.width",
+        ),
+        ("[analysers.detectors.large_change]\ncutoff = 0\n", "large_change.cutoff"),
+        ("[analysers.detectors.large_change]\ncutoff = nan\n", "large_change.cutoff"),
+        ("[analysers.detectors.large_change]\nminimum_lines = -1\n", "minimum_lines"),
+        ("[analysers.detectors.large_change]\nminimum_commits = 0\n", "minimum_commits"),
+        ("[analysers.detectors.large_change]\nminimum_files = true\n", "minimum_files"),
+        ("[analysers.detectors.restructure]\nshare = 1.5\n", "restructure.share"),
+        ("[analysers.detectors.restructure]\nrenames = 0\n", "restructure.renames"),
+        ("[analysers.detectors.module_split]\nnew_folders = 1\n", "new_folders"),
     ],
 )
 def test_bad_settings_refused(tmp_path: Path, content: str, message: str) -> None:
     with pytest.raises(AnalyserSettingsError, match=message.replace(".", r"\.")):
         parse_settings(content, tmp_path)
+
+
+def test_detector_rules_parsed(tmp_path: Path) -> None:
+    assert AnalyserSettings().detectors == DetectorRules()
+    settings = parse_settings(
+        """
+[analysers.detectors.large_change]
+cutoff = 3
+minimum_lines = 0
+minimum_commits = 40
+[analysers.detectors.restructure]
+some_renames = 3
+share = 1
+[analysers.detectors.module_split]
+new_folders = 3
+""",
+        tmp_path,
+    )
+    assert settings.detectors == DetectorRules(
+        LargeChangeRules(cutoff=3.0, minimum_lines=0, minimum_files=20, minimum_commits=40),
+        RestructureRules(renames=10, some_renames=3, share=1.0),
+        ModuleSplitRules(new_folders=3),
+    )
 
 
 def test_invalid_toml_names_line(tmp_path: Path) -> None:

@@ -6,7 +6,7 @@ import os
 import re
 import stat
 import tomllib
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import MappingProxyType
@@ -52,8 +52,45 @@ _READ_FLAGS: Final = os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC
 _OBJECT_ID: Final = re.compile(r"[0-9a-fA-F]{40}|[0-9a-fA-F]{64}")
 _LINE: Final = re.compile(r"line (\d+)")
 _KEYS: Final = frozenset(
-    {"half_life_days", "bulk_files", "ignore_commits_file", "release_tags", "noise", "leave_out"}
+    {
+        "half_life_days",
+        "bulk_files",
+        "ignore_commits_file",
+        "release_tags",
+        "noise",
+        "leave_out",
+        "detectors",
+    }
 )
+
+Check = Callable[[object, str], Any]
+
+
+@dataclass(frozen=True, slots=True)
+class LargeChangeRules:
+    cutoff: float = 3.5
+    minimum_lines: int = 200
+    minimum_files: int = 20
+    minimum_commits: int = 100
+
+
+@dataclass(frozen=True, slots=True)
+class RestructureRules:
+    renames: int = 10
+    some_renames: int = 5
+    share: float = 0.5
+
+
+@dataclass(frozen=True, slots=True)
+class ModuleSplitRules:
+    new_folders: int = 2
+
+
+@dataclass(frozen=True, slots=True)
+class DetectorRules:
+    large_change: LargeChangeRules = field(default_factory=LargeChangeRules)
+    restructure: RestructureRules = field(default_factory=RestructureRules)
+    module_split: ModuleSplitRules = field(default_factory=ModuleSplitRules)
 
 
 def _default_noise() -> Mapping[NoiseKind, tuple[str, ...]]:
@@ -72,6 +109,7 @@ class AnalyserSettings:
     release_tags: re.Pattern[str] = re.compile(r"v?\d+(\.\d+)+")
     noise: Mapping[NoiseKind, tuple[str, ...]] = field(default_factory=_default_noise)
     leave_out: Mapping[Analyser, frozenset[NoiseKind]] = field(default_factory=_default_leave_out)
+    detectors: DetectorRules = field(default_factory=DetectorRules)
 
     def noise_for(self, analyser: Analyser) -> NoiseRules:
         kinds = self.leave_out.get(analyser, frozenset())
@@ -122,6 +160,8 @@ def parse_settings(content: str, folder: Path) -> AnalyserSettings:
         found["noise"] = _noise(table["noise"])
     if "leave_out" in table:
         found["leave_out"] = _leave_out(table["leave_out"])
+    if "detectors" in table:
+        found["detectors"] = _detectors(table["detectors"])
     return AnalyserSettings(**found)
 
 
@@ -221,6 +261,72 @@ def _leave_out(value: object) -> Mapping[Analyser, frozenset[NoiseKind]]:
             raise AnalyserSettingsError(f"{name} has an unknown noise kind")
         found[Analyser(key)] = frozenset(NoiseKind(item) for item in kinds)
     return MappingProxyType(found)
+
+
+def _at_least(lowest: int) -> Check:
+    def check(value: object, name: str) -> int:
+        if isinstance(value, bool) or not isinstance(value, int) or value < lowest:
+            raise AnalyserSettingsError(f"{name} must be a whole number of {lowest} or more")
+        return value
+
+    return check
+
+
+def _above_zero(value: object, name: str) -> float:
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, int | float)
+        or not math.isfinite(value)
+        or value <= 0
+    ):
+        raise AnalyserSettingsError(f"{name} must be a number above 0")
+    return float(value)
+
+
+def _fraction(value: object, name: str) -> float:
+    number = _above_zero(value, name)
+    if number > 1:
+        raise AnalyserSettingsError(f"{name} must be a number above 0 and at most 1")
+    return number
+
+
+_DETECTOR_CHECKS: Final[Mapping[str, tuple[type, Mapping[str, Check]]]] = MappingProxyType(
+    {
+        "large_change": (
+            LargeChangeRules,
+            {
+                "cutoff": _above_zero,
+                "minimum_lines": _at_least(0),
+                "minimum_files": _at_least(0),
+                "minimum_commits": _at_least(1),
+            },
+        ),
+        "restructure": (
+            RestructureRules,
+            {"renames": _at_least(1), "some_renames": _at_least(1), "share": _fraction},
+        ),
+        "module_split": (ModuleSplitRules, {"new_folders": _at_least(2)}),
+    }
+)
+
+
+def _detectors(value: object) -> DetectorRules:
+    table = _table(value, _name("detectors"))
+    found: dict[str, Any] = {}
+    for key, entries in table.items():
+        name = f"{_name('detectors')}.{key}"
+        chosen = _DETECTOR_CHECKS.get(key)
+        if chosen is None:
+            raise AnalyserSettingsError(f"{SETTINGS_FILE} has an unknown key: {name}")
+        kind, checks = chosen
+        values: dict[str, Any] = {}
+        for item, setting in _table(entries, name).items():
+            check = checks.get(item)
+            if check is None:
+                raise AnalyserSettingsError(f"{SETTINGS_FILE} has an unknown key: {name}.{item}")
+            values[item] = check(setting, f"{name}.{item}")
+        found[key] = kind(**values)
+    return DetectorRules(**found)
 
 
 def _read(path: Path, *, required: bool) -> str | None:

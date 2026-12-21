@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 
-from git_repository_historian.store.models import IndexState, PathKey, Stamp
+from git_repository_historian.store.models import IndexState, PathKey, Stamp, Visibility
 
 
 class Analyser(StrEnum):
@@ -51,6 +51,24 @@ class NoteKind(StrEnum):
     LINE_COUNTS_MISSING = "line_counts_missing"
     RECREATED = "recreated"
     PATH_GONE = "path_gone"
+    TOO_FEW_COMMITS = "too_few_commits"
+    LINES_UNCHECKED = "lines_unchecked"
+    NO_SPREAD_LINES = "no_spread_lines"
+    NO_SPREAD_FILES = "no_spread_files"
+
+
+class Rule(StrEnum):
+    LARGE_LINES = "large_lines"
+    LARGE_FILES = "large_files"
+    REVERT_REFERENCE = "revert_reference"
+    MANY_RENAMES = "many_renames"
+    MOSTLY_RENAMES = "mostly_renames"
+    SPLIT_FOLDER = "split_folder"
+
+
+class EventTime(StrEnum):
+    AUTHOR = "author"
+    COMMITTER = "committer"
 
 
 @dataclass(frozen=True, slots=True)
@@ -218,3 +236,74 @@ class Pairs:
     found: int
     leads: bool
     evidence: Evidence
+
+
+@dataclass(frozen=True, slots=True)
+class Scale:
+    value: int
+    passed: bool
+    score: float | None
+    threshold: float | None
+    minimum: int
+    median: float
+    percentile: float
+
+
+@dataclass(frozen=True, slots=True)
+class LargeChangeDetail:
+    lines: Scale | None
+    files: Scale
+
+
+@dataclass(frozen=True, slots=True)
+class RevertDetail:
+    reverted: str
+    available: bool | None
+    visibility: Visibility | None
+    author_seconds: int | None
+
+
+@dataclass(frozen=True, slots=True)
+class RestructureDetail:
+    renames: int
+    changes: int
+    share: float
+
+
+@dataclass(frozen=True, slots=True)
+class ModuleSplitDetail:
+    source: str
+    targets: tuple[str, ...]
+    moved: int
+
+
+Detail = LargeChangeDetail | RevertDetail | RestructureDetail | ModuleSplitDetail
+
+
+@dataclass(frozen=True, slots=True)
+class Event:
+    detector: Analyser
+    rules: tuple[Rule, ...]
+    commit: str
+    seconds: int
+    time: EventTime
+    commits: tuple[str, ...]
+    detail: Detail
+
+
+@dataclass(frozen=True, slots=True)
+class Detection:
+    detector: Analyser
+    ran: bool
+    events: tuple[Event, ...]
+    found: int
+    evidence: Evidence
+
+
+@dataclass(frozen=True, slots=True)
+class Events:
+    path: PathKey | None
+    folder: str | None
+    detections: tuple[Detection, ...]
+    lineage: FileLineage | None
+    leads: bool
