@@ -95,6 +95,18 @@ class IndexState:
 
 
 @dataclass(frozen=True, slots=True)
+class Stamp:
+    database: str
+    revision: int
+
+
+@dataclass(frozen=True, slots=True)
+class ViewState:
+    index: IndexState
+    stamp: Stamp
+
+
+@dataclass(frozen=True, slots=True)
 class StoredCommit:
     commit: RedactedCommit
     visibility: Visibility
