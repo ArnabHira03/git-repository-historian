@@ -136,3 +136,42 @@ class FileLineage:
         if self.limited_at is not None:
             found.append(Note(NoteKind.RENAMES_LIMITED, 0, self.path))
         return tuple(found)
+
+
+@dataclass(frozen=True, slots=True)
+class Share:
+    weighted: float
+    unweighted: float
+
+
+@dataclass(frozen=True, slots=True)
+class Owner:
+    person: Person
+    commits: Weighted
+    commit_share: Share
+    added_lines: Weighted
+    deleted_lines: Weighted
+    line_share: Share
+    last_author_seconds: int
+
+
+@dataclass(frozen=True, slots=True)
+class Concentration:
+    top: Share
+    majority_weighted: int
+    majority_unweighted: int
+
+
+@dataclass(frozen=True, slots=True)
+class Ownership:
+    path: PathKey | None
+    folder: str | None
+    owners: tuple[Owner, ...]
+    people: int
+    commits: Weighted
+    lines: Weighted
+    files_without_lines: int
+    concentration: Concentration | None
+    lineage: FileLineage | None
+    leads: bool
+    evidence: Evidence

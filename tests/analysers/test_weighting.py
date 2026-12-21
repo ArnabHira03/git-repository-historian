@@ -40,3 +40,13 @@ def test_tally_sums() -> None:
     value = tally.value
     assert value.unweighted == 7
     assert value.weighted == pytest.approx(3.0)
+
+
+def test_tally_merge_adds_both_totals() -> None:
+    weigher = Weigher(10 * DAY_SECONDS, 10.0)
+    first, second = Tally(weigher), Tally(weigher)
+    first.add(10 * DAY_SECONDS, 2)
+    second.add(0, 3)
+    first.merge(second)
+    assert first.value.unweighted == 5
+    assert first.value.weighted == pytest.approx(2 + 1.5)

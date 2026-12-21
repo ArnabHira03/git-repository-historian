@@ -40,6 +40,10 @@ class Tally:
         self._unweighted += amount
         self._weighted += amount * self.weigher.of(author_seconds)
 
+    def merge(self, other: Tally) -> None:
+        self._unweighted += other._unweighted
+        self._weighted += other._weighted
+
     @property
     def value(self) -> Weighted:
         return Weighted(self._weighted, self._unweighted)
