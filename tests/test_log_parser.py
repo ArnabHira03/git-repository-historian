@@ -251,6 +251,19 @@ def test_revert_and_cherry_pick_references(repo: TestRepo) -> None:
     assert commits[2].references == (CommitReference(CommitReferenceKind.REVERTS, target),)
 
 
+def test_merge_revert_reference(repo: TestRepo) -> None:
+    repo.commit_file("a", "1\n")
+    repo.git("checkout", "-q", "-b", "side")
+    repo.commit_file("b", "b\n")
+    repo.git("checkout", "-q", "main")
+    repo.commit_file("c", "c\n")
+    repo.git("merge", "-q", "--no-ff", "--no-edit", "side")
+    merge = repo.rev()
+    repo.git("revert", "--no-edit", "-m", "1", merge)
+    commits = parse(log_bytes(repo))
+    assert commits[0].references == (CommitReference(CommitReferenceKind.REVERTS, merge),)
+
+
 def test_time_zones_and_mailmap(repo: TestRepo) -> None:
     repo.write(".mailmap", "Mapped Name <mapped@example.com> <author@example.com>\n")
     repo.git("add", "-A")

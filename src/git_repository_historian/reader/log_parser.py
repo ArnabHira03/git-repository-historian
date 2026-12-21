@@ -105,7 +105,8 @@ class LogParser:
         self._hex = re.compile(rb"[0-9a-f]{%d}" % fmt.hex_length)
         length = fmt.hex_length
         self._reference_pattern = re.compile(
-            rf"^(?:This reverts commit ([0-9a-f]{{{length}}})\.?"
+            rf"^(?:This reverts commit ([0-9a-f]{{{length}}})"
+            rf"(?:\.?|, reversing\r?\nchanges made to [0-9a-f]{{{length}}}\.)"
             rf"|\(cherry picked from commit ([0-9a-f]{{{length}}})\))$",
             re.MULTILINE,
         )

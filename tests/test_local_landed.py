@@ -15,8 +15,10 @@ from git_repository_historian.models import (
     LandedEvidence,
     NotComparable,
     NotComparableReason,
+    ObjectFormat,
     RevertReference,
 )
+from git_repository_historian.reader._landed import _reverted
 from git_repository_historian.reader.errors import RequestError
 from git_repository_historian.reader.local import LocalGitReader
 from tests.conftest import BASE_EPOCH, TestRepo
@@ -153,6 +155,24 @@ def test_landed_then_reverted(repo: TestRepo) -> None:
     assert item.matches[0].commit == landed
     assert result.reverts == (RevertReference(reverting, landed),)
     assert item.reverted_by == (reverting,)
+
+
+@pytest.mark.parametrize(
+    ("message", "expected"),
+    [
+        (f"Revert\n\nThis reverts commit {'a' * 40}.\n", ["a" * 40]),
+        (f"Revert\r\n\r\nThis reverts commit {'a' * 40}\r\n", ["a" * 40]),
+        (
+            f"Revert\n\nThis reverts commit {'a' * 40}, reversing\nchanges made to {'b' * 40}.\n",
+            ["a" * 40],
+        ),
+        (f"Revert\n\nThis reverts commit {'a' * 40}, reversing\n", []),
+        (f"Revert\n\nThis reverts commit {'a' * 39}.\n", []),
+        (f"Revert\n\nnote: This reverts commit {'a' * 40}.\n", []),
+    ],
+)
+def test_revert_wording(message: str, expected: list[str]) -> None:
+    assert _reverted(message.encode(), ObjectFormat.SHA1) == expected
 
 
 def test_merge_on_branch_is_not_comparable(repo: TestRepo) -> None:

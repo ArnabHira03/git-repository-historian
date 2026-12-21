@@ -59,7 +59,10 @@ from git_repository_historian.reader.git import (
 
 OPERATION = "landed evidence"
 BATCH_SIZE = 5000
-_REVERT = re.compile(rb"This reverts commit ([0-9a-f]+)\.?")
+_REVERT = re.compile(
+    rb"^This reverts commit ([0-9a-f]+)(?:\.?|, reversing\r?\nchanges made to [0-9a-f]+\.)\r?$",
+    re.MULTILINE,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -276,9 +279,8 @@ def _read_commits(context: RepoContext, ids: Iterable[str]) -> dict[str, _Commit
 
 def _reverted(message: bytes, fmt: ObjectFormat) -> list[str]:
     found: list[str] = []
-    for line in message.split(b"\n"):
-        match = _REVERT.fullmatch(line.rstrip(b"\r"))
-        if match is not None and len(match.group(1)) == fmt.hex_length:
+    for match in _REVERT.finditer(message):
+        if len(match.group(1)) == fmt.hex_length:
             found.append(match.group(1).decode("ascii"))
     return found
 
