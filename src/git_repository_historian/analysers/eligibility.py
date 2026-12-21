@@ -3,11 +3,14 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from types import MappingProxyType
+from typing import Final
 
 from git_repository_historian.analysers.models import Analyser, Exclusion
 from git_repository_historian.analysers.settings import AnalyserSettings
 from git_repository_historian.store.aggregates import EVERYTHING, ReadView
 from git_repository_historian.store.models import Counted, LeftOut, Selection
+
+KEEPS_BULK: Final = frozenset({Analyser.LARGE_CHANGE})
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,7 +47,7 @@ def eligibility(
     bulk = frozenset(
         size.commit
         for size in view.commit_sizes(replace(scope, leave_out_paths=frozenset()))
-        if size.files > settings.bulk_files or size.changes_cut
+        if analyser not in KEEPS_BULK and (size.files > settings.bulk_files or size.changes_cut)
     )
     selection = replace(scope, leave_out_commits=ignored | bulk)
     counted = view.counted(selection)

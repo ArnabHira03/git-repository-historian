@@ -89,6 +89,15 @@ def test_dependency_change_keeps_noise(store: Store, built: Built) -> None:
         }
 
 
+def test_large_change_keeps_bulk(store: Store, built: Built) -> None:
+    settings = AnalyserSettings(ignored_commits=frozenset({built.ignored}))
+    with store.open() as index, index.read_view() as view:
+        found = eligibility(view, Analyser.LARGE_CHANGE, settings)
+        assert found.left_out[Exclusion.BULK] == 0
+        assert built.bulk not in found.selection.leave_out_commits
+        assert built.bulk in changed(view, found.selection)
+
+
 def test_bulk_setting_and_base_selection(store: Store, built: Built) -> None:
     settings = AnalyserSettings(bulk_files=51)
     base = Selection(leave_out_commits=frozenset({built.last}))

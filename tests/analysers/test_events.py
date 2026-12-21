@@ -87,7 +87,7 @@ def test_large_change_found_over_the_whole_history(sized: tuple[ReadView, str]) 
     assert detail.files.value == 30
     for scale in (detail.lines, detail.files):
         assert scale.passed
-        assert scale.score is not None and scale.score > 3.5
+        assert scale.score is not None and scale.score > 3.0
         assert scale.threshold is not None and scale.median < scale.threshold < scale.value
         assert scale.percentile == 100.0
     assert found.evidence.commits == (big,)

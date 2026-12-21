@@ -42,6 +42,9 @@ def test_missing_file_gives_defaults(tmp_path: Path) -> None:
     assert settings.leave_out is DEFAULT_LEAVE_OUT
     assert settings.release_tags.fullmatch("v1.2.3")
     assert not settings.release_tags.fullmatch("notes")
+    assert settings.release_tags.fullmatch("gson-parent-2.10.1")
+    assert not settings.release_tags.fullmatch("v2.34.0.dev1")
+    assert not settings.release_tags.fullmatch("gson-1.0-rc1")
 
 
 def test_default_folder_used(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

@@ -68,7 +68,7 @@ Check = Callable[[object, str], Any]
 
 @dataclass(frozen=True, slots=True)
 class LargeChangeRules:
-    cutoff: float = 3.5
+    cutoff: float = 3.0
     minimum_lines: int = 200
     minimum_files: int = 20
     minimum_commits: int = 100
@@ -136,7 +136,7 @@ class AnalyserSettings:
     half_life_days: float = 365.0
     bulk_files: int = 50
     ignored_commits: frozenset[str] = frozenset()
-    release_tags: re.Pattern[str] = re.compile(r"v?\d+(\.\d+)+")
+    release_tags: re.Pattern[str] = re.compile(r"(?:[A-Za-z][\w.]*-)*v?\d+(\.\d+)+")
     noise: Mapping[NoiseKind, tuple[str, ...]] = field(default_factory=_default_noise)
     leave_out: Mapping[Analyser, frozenset[NoiseKind]] = field(default_factory=_default_leave_out)
     detectors: DetectorRules = field(default_factory=DetectorRules)
