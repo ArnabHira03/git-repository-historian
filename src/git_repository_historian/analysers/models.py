@@ -49,7 +49,7 @@ class NoteKind(StrEnum):
     CHANGES_CUT = "changes_cut"
     RENAMES_LIMITED = "renames_limited"
     LINE_COUNTS_MISSING = "line_counts_missing"
-    RENAME_GAP = "rename_gap"
+    RECREATED = "recreated"
     PATH_GONE = "path_gone"
 
 
@@ -86,3 +86,53 @@ class Evidence:
     @property
     def complete(self) -> bool:
         return self.state.history_complete
+
+
+@dataclass(frozen=True, slots=True)
+class Segment:
+    path: PathKey
+    since_seconds: int | None
+    until_seconds: int | None
+    since_commit: str | None
+    until_commit: str | None
+
+    def holds(self, author_seconds: int) -> bool:
+        if self.since_seconds is not None and author_seconds < self.since_seconds:
+            return False
+        return self.until_seconds is None or author_seconds < self.until_seconds
+
+
+@dataclass(frozen=True, slots=True)
+class Recreated:
+    path: PathKey
+    deleted_commit: str
+    created_commit: str
+
+
+@dataclass(frozen=True, slots=True)
+class FileLineage:
+    path: PathKey
+    known: bool
+    segments: tuple[Segment, ...]
+    recreated: tuple[Recreated, ...] = ()
+    gone: bool = False
+    limited_at: str | None = None
+
+    @property
+    def names(self) -> frozenset[PathKey]:
+        return frozenset(segment.path for segment in self.segments)
+
+    def holds(self, path: PathKey, author_seconds: int) -> bool:
+        return any(
+            segment.path == path and segment.holds(author_seconds) for segment in self.segments
+        )
+
+    def notes(self) -> tuple[Note, ...]:
+        found: list[Note] = []
+        if self.recreated:
+            found.append(Note(NoteKind.RECREATED, len(self.recreated), self.path))
+        if self.gone:
+            found.append(Note(NoteKind.PATH_GONE, 0, self.path))
+        if self.limited_at is not None:
+            found.append(Note(NoteKind.RENAMES_LIMITED, 0, self.path))
+        return tuple(found)

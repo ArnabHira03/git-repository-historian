@@ -111,7 +111,7 @@ def test_build_evidence(repo: TestRepo, store: Store) -> None:
     extra = (
         Note(NoteKind.CHANGES_CUT, 2),
         Note(NoteKind.CHANGES_CUT, 2),
-        Note(NoteKind.RENAME_GAP),
+        Note(NoteKind.RECREATED),
     )
     evidence = build_evidence(state, commits, {Exclusion.MERGE: 3}, extra)
     assert evidence.commits == ("c", "a", "b", "d", "e")
@@ -122,7 +122,7 @@ def test_build_evidence(repo: TestRepo, store: Store) -> None:
         kind: 3 if kind is Exclusion.MERGE else 0 for kind in Exclusion
     }
     assert isinstance(evidence.left_out, MappingProxyType)
-    assert evidence.notes == (Note(NoteKind.CHANGES_CUT, 2), Note(NoteKind.RENAME_GAP))
+    assert evidence.notes == (Note(NoteKind.CHANGES_CUT, 2), Note(NoteKind.RECREATED))
     assert evidence.complete
 
 
