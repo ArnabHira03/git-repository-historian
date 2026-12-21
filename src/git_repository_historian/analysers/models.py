@@ -175,3 +175,46 @@ class Ownership:
     lineage: FileLineage | None
     leads: bool
     evidence: Evidence
+
+
+@dataclass(frozen=True, slots=True)
+class Partner:
+    path: PathKey
+    shared: Weighted
+    commits: Weighted
+    partner_given_target: Share
+    target_given_partner: Share
+    shared_commits: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class Partners:
+    path: PathKey | None
+    folder: str | None
+    partners: tuple[Partner, ...]
+    found: int
+    target_commits: Weighted
+    lineage: FileLineage | None
+    leads: bool
+    evidence: Evidence
+
+
+@dataclass(frozen=True, slots=True)
+class Pair:
+    first: PathKey
+    second: PathKey
+    shared: Weighted
+    first_commits: Weighted
+    second_commits: Weighted
+    second_given_first: Share
+    first_given_second: Share
+    shared_commits: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class Pairs:
+    folder: str
+    pairs: tuple[Pair, ...]
+    found: int
+    leads: bool
+    evidence: Evidence
