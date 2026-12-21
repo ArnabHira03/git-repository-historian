@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 
+from git_repository_historian.models import CommitReferenceKind
 from git_repository_historian.store.models import IndexState, PathKey, Stamp, Visibility
 
 
@@ -64,6 +65,10 @@ class Rule(StrEnum):
     MANY_RENAMES = "many_renames"
     MOSTLY_RENAMES = "mostly_renames"
     SPLIT_FOLDER = "split_folder"
+    MANIFEST_CHANGED = "manifest_changed"
+    BOT_MONTH = "bot_month"
+    NEW_TOP_HOLDER = "new_top_holder"
+    VERSION_TAG = "version_tag"
 
 
 class EventTime(StrEnum):
@@ -277,7 +282,40 @@ class ModuleSplitDetail:
     moved: int
 
 
-Detail = LargeChangeDetail | RevertDetail | RestructureDetail | ModuleSplitDetail
+@dataclass(frozen=True, slots=True)
+class DependencyChangeDetail:
+    files: tuple[PathKey, ...]
+    commits: int
+    bot: bool
+    month: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class OwnershipShiftDetail:
+    before: Person
+    after: Person
+    before_share: float
+    after_share: float
+    before_commits: int
+    after_commits: int
+    since_seconds: int
+    until_seconds: int
+
+
+@dataclass(frozen=True, slots=True)
+class ReleaseDetail:
+    name: str
+
+
+Detail = (
+    LargeChangeDetail
+    | RevertDetail
+    | RestructureDetail
+    | ModuleSplitDetail
+    | DependencyChangeDetail
+    | OwnershipShiftDetail
+    | ReleaseDetail
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -301,9 +339,23 @@ class Detection:
 
 
 @dataclass(frozen=True, slots=True)
+class Link:
+    kind: CommitReferenceKind
+    commit: str
+    target: str
+
+
+@dataclass(frozen=True, slots=True)
+class Moment:
+    event: Event
+    links: tuple[Link, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class Events:
     path: PathKey | None
     folder: str | None
     detections: tuple[Detection, ...]
+    timeline: tuple[Moment, ...]
     lineage: FileLineage | None
     leads: bool

@@ -12,9 +12,11 @@ from git_repository_historian.analysers.settings import (
     DEFAULT_NOISE,
     SETTINGS_FILE,
     AnalyserSettings,
+    DependencyChangeRules,
     DetectorRules,
     LargeChangeRules,
     ModuleSplitRules,
+    OwnershipShiftRules,
     RestructureRules,
     load_settings,
     parse_ignore_list,
@@ -130,6 +132,9 @@ def test_float_half_life_and_absolute_ignore_path(tmp_path: Path) -> None:
         ("[analysers.detectors.restructure]\nshare = 1.5\n", "restructure.share"),
         ("[analysers.detectors.restructure]\nrenames = 0\n", "restructure.renames"),
         ("[analysers.detectors.module_split]\nnew_folders = 1\n", "new_folders"),
+        ("[analysers.detectors.dependency_change]\nmanifests = ['']\n", "manifests"),
+        ("[analysers.detectors.ownership_shift]\nwindow_days = 0\n", "window_days"),
+        ("[analysers.detectors.ownership_shift]\nminimum_share = 0\n", "minimum_share"),
     ],
 )
 def test_bad_settings_refused(tmp_path: Path, content: str, message: str) -> None:
@@ -150,6 +155,11 @@ some_renames = 3
 share = 1
 [analysers.detectors.module_split]
 new_folders = 3
+[analysers.detectors.dependency_change]
+manifests = ["deps.txt"]
+[analysers.detectors.ownership_shift]
+window_days = 90
+minimum_share = 0.5
 """,
         tmp_path,
     )
@@ -157,6 +167,8 @@ new_folders = 3
         LargeChangeRules(cutoff=3.0, minimum_lines=0, minimum_files=20, minimum_commits=40),
         RestructureRules(renames=10, some_renames=3, share=1.0),
         ModuleSplitRules(new_folders=3),
+        DependencyChangeRules(("deps.txt",)),
+        OwnershipShiftRules(window_days=90, minimum_share=0.5, minimum_commits=10),
     )
 
 

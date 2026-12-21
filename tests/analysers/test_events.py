@@ -7,12 +7,16 @@ import pytest
 from git_repository_historian.analysers.events import events
 from git_repository_historian.analysers.models import (
     Analyser,
+    DependencyChangeDetail,
     Detection,
     EventTime,
     LargeChangeDetail,
+    Link,
     ModuleSplitDetail,
     Note,
     NoteKind,
+    OwnershipShiftDetail,
+    ReleaseDetail,
     RestructureDetail,
     RevertDetail,
     Rule,
@@ -21,7 +25,9 @@ from git_repository_historian.analysers.settings import (
     AnalyserSettings,
     DetectorRules,
     LargeChangeRules,
+    OwnershipShiftRules,
 )
+from git_repository_historian.models import CommitReferenceKind
 from git_repository_historian.store.aggregates import ReadView
 from git_repository_historian.store.models import PathKey, Visibility
 from tests.conftest import TestRepo
@@ -32,6 +38,12 @@ SMALL_BASELINE = AnalyserSettings(
     detectors=DetectorRules(large_change=LargeChangeRules(minimum_commits=20))
 )
 MISSING = "f" * 40
+DAY = 86_400
+
+
+def author(repo: TestRepo, name: str) -> None:
+    repo.env["GIT_AUTHOR_NAME"] = name
+    repo.env["GIT_AUTHOR_EMAIL"] = f"{name.lower()}@example.com"
 
 
 def opened(store: Store) -> Iterator[ReadView]:
@@ -206,6 +218,9 @@ def test_every_detector_runs_by_default(moved: tuple[ReadView, dict[str, str]]) 
         Analyser.REVERT,
         Analyser.RESTRUCTURE,
         Analyser.MODULE_SPLIT,
+        Analyser.DEPENDENCY_CHANGE,
+        Analyser.OWNERSHIP_SHIFT,
+        Analyser.RELEASE,
     ]
     restructure = result.detections[2]
     assert (restructure.found, len(restructure.events)) == (2, 1)
@@ -221,3 +236,125 @@ def test_bad_requests_refused(moved: tuple[ReadView, dict[str, str]]) -> None:
         events(view, SETTINGS, detectors=[Analyser.OWNERSHIP])
     with pytest.raises(ValueError, match="limit"):
         events(view, SETTINGS, limit=-1)
+
+
+def test_dependency_changes_group_bot_months(repo: TestRepo, store: Store) -> None:
+    repo.commit_file("src/a.py", "a\n")
+    human = change_files(repo, "pyproject.toml", "src/a.py")
+    web = change_files(repo, "web/package.json")
+    author(repo, "dependabot[bot]")
+    first = change_files(repo, "uv.lock")
+    second = change_files(repo, "uv.lock", "requirements-dev.txt")
+    repo.clock += 40 * DAY
+    later = change_files(repo, "uv.lock")
+    author(repo, "Alice")
+    repo.commit_file("src/a.py", "b\n")
+    for view in opened(store):
+        found = only(view, SETTINGS, Analyser.DEPENDENCY_CHANGE)
+        assert [event.commit for event in found.events] == [later, second, web, human]
+        late, month, from_web, by_human = found.events
+        assert by_human.rules == (Rule.MANIFEST_CHANGED,)
+        assert by_human.detail == DependencyChangeDetail(
+            (PathKey("pyproject.toml"),), 1, False, None
+        )
+        assert month.rules == (Rule.BOT_MONTH,)
+        assert month.commits == (first, second)
+        detail = month.detail
+        assert isinstance(detail, DependencyChangeDetail)
+        assert detail.files == (PathKey("uv.lock"), PathKey("requirements-dev.txt"))
+        assert (detail.commits, detail.bot) == (2, True)
+        assert detail.month is not None
+        assert late.commits == (later,)
+        assert from_web.detail == DependencyChangeDetail(
+            (PathKey("web/package.json"),), 1, False, None
+        )
+        by_folder = only(view, SETTINGS, Analyser.DEPENDENCY_CHANGE, folder="web")
+        assert [event.commit for event in by_folder.events] == [web]
+
+
+def change_files(repo: TestRepo, *paths: str) -> str:
+    repo.clock += 1
+    for path in paths:
+        repo.write(path, f"{path} {repo.clock}\n")
+    return repo.commit(f"change {' '.join(paths)}")
+
+
+@pytest.fixture
+def shifted(repo: TestRepo, store: Store) -> Iterator[tuple[ReadView, dict[str, list[str]]]]:
+    made: dict[str, list[str]] = {"alice": [], "bob": []}
+    author(repo, "Alice")
+    for number in range(10):
+        made["alice"].append(repo.commit_file("area/a.py", f"alice {number}\n"))
+    repo.clock += 400 * DAY
+    author(repo, "Bob")
+    for number in range(10):
+        made["bob"].append(repo.commit_file("area/a.py", f"bob {number}\n"))
+    author(repo, "Alice")
+    for number in range(2):
+        repo.commit_file("area/a.py", f"alice again {number}\n")
+    for view in opened(store):
+        yield view, made
+
+
+def test_ownership_shift_between_windows(shifted: tuple[ReadView, dict[str, list[str]]]) -> None:
+    view, made = shifted
+    found = only(view, SETTINGS, Analyser.OWNERSHIP_SHIFT, folder="area")
+    (event,) = found.events
+    assert event.commit == made["bob"][0]
+    assert event.rules == (Rule.NEW_TOP_HOLDER,)
+    assert event.commits == (*made["alice"], *made["bob"])
+    detail = event.detail
+    assert isinstance(detail, OwnershipShiftDetail)
+    assert (detail.before.name, detail.after.name) == ("Alice", "Bob")
+    assert detail.before_share == 1.0
+    assert detail.after_share == pytest.approx(10 / 12)
+    assert (detail.before_commits, detail.after_commits) == (10, 12)
+    assert detail.until_seconds - detail.since_seconds == 365 * DAY
+    by_file = only(view, SETTINGS, Analyser.OWNERSHIP_SHIFT, path=PathKey("area/a.py"))
+    assert [item.commit for item in by_file.events] == [made["bob"][0]]
+
+
+def test_ownership_shift_needs_enough_commits_and_share(
+    shifted: tuple[ReadView, dict[str, list[str]]],
+) -> None:
+    view, _ = shifted
+    for rules in (OwnershipShiftRules(minimum_commits=11), OwnershipShiftRules(minimum_share=0.9)):
+        settings = AnalyserSettings(detectors=DetectorRules(ownership_shift=rules))
+        assert only(view, settings, Analyser.OWNERSHIP_SHIFT, folder="area").found == 0
+
+
+def test_releases_use_version_tags(repo: TestRepo, store: Store) -> None:
+    first = repo.commit_file("a.py", "1\n")
+    repo.git("tag", "v1.0")
+    repo.git("tag", "notes")
+    second = repo.commit_file("a.py", "2\n")
+    repo.git("tag", "-a", "1.1.0", "-m", "release")
+    for view in opened(store):
+        found = only(view, SETTINGS, Analyser.RELEASE)
+        assert [(event.commit, event.detail) for event in found.events] == [
+            (second, ReleaseDetail("1.1.0")),
+            (first, ReleaseDetail("v1.0")),
+        ]
+        assert all(event.time is EventTime.COMMITTER for event in found.events)
+        assert found.events[0].seconds > found.events[1].seconds
+
+
+def test_timeline_orders_events_and_links_references(repo: TestRepo, store: Store) -> None:
+    start = repo.commit_file("src/r.py", "one\n")
+    two = repo.commit_file("src/r.py", "two\n")
+    repo.write("src/r.py", "one\n")
+    back = repo.commit(f"Revert two\n\nThis reverts commit {two}.")
+    repo.git("tag", "v2.0")
+    repo.write("pyproject.toml", "[project]\n")
+    picked = repo.commit(f"bump\n\n(cherry picked from commit {start})")
+    for view in opened(store):
+        result = events(view, SETTINGS)
+        assert [(moment.event.detector, moment.event.commit) for moment in result.timeline] == [
+            (Analyser.REVERT, back),
+            (Analyser.RELEASE, back),
+            (Analyser.DEPENDENCY_CHANGE, picked),
+        ]
+        revert, release, bump = result.timeline
+        assert revert.links == (Link(CommitReferenceKind.REVERTS, back, two),)
+        assert release.links == (Link(CommitReferenceKind.REVERTS, back, two),)
+        assert bump.links == (Link(CommitReferenceKind.CHERRY_PICKED_FROM, picked, start),)

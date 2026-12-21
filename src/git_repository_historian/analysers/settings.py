@@ -86,11 +86,41 @@ class ModuleSplitRules:
     new_folders: int = 2
 
 
+DEFAULT_MANIFESTS: Final = (
+    "pyproject.toml",
+    "setup.py",
+    "setup.cfg",
+    "requirements*.txt",
+    "package.json",
+    "go.mod",
+    "Cargo.toml",
+    "Gemfile",
+    "composer.json",
+    "pom.xml",
+    "build.gradle",
+    "build.gradle.kts",
+)
+
+
+@dataclass(frozen=True, slots=True)
+class DependencyChangeRules:
+    manifests: tuple[str, ...] = DEFAULT_MANIFESTS
+
+
+@dataclass(frozen=True, slots=True)
+class OwnershipShiftRules:
+    window_days: int = 365
+    minimum_share: float = 0.4
+    minimum_commits: int = 10
+
+
 @dataclass(frozen=True, slots=True)
 class DetectorRules:
     large_change: LargeChangeRules = field(default_factory=LargeChangeRules)
     restructure: RestructureRules = field(default_factory=RestructureRules)
     module_split: ModuleSplitRules = field(default_factory=ModuleSplitRules)
+    dependency_change: DependencyChangeRules = field(default_factory=DependencyChangeRules)
+    ownership_shift: OwnershipShiftRules = field(default_factory=OwnershipShiftRules)
 
 
 def _default_noise() -> Mapping[NoiseKind, tuple[str, ...]]:
@@ -306,6 +336,15 @@ _DETECTOR_CHECKS: Final[Mapping[str, tuple[type, Mapping[str, Check]]]] = Mappin
             {"renames": _at_least(1), "some_renames": _at_least(1), "share": _fraction},
         ),
         "module_split": (ModuleSplitRules, {"new_folders": _at_least(2)}),
+        "dependency_change": (DependencyChangeRules, {"manifests": _texts}),
+        "ownership_shift": (
+            OwnershipShiftRules,
+            {
+                "window_days": _at_least(1),
+                "minimum_share": _fraction,
+                "minimum_commits": _at_least(1),
+            },
+        ),
     }
 )
 

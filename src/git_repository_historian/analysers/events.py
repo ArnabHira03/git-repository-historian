@@ -4,7 +4,7 @@ import math
 from bisect import bisect_right
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import UTC, datetime
 from statistics import median
 from typing import Final
 
@@ -13,32 +13,46 @@ from git_repository_historian.analysers.evidence import build_evidence, counted_
 from git_repository_historian.analysers.lineage import follow
 from git_repository_historian.analysers.models import (
     Analyser,
+    DependencyChangeDetail,
     Detection,
     Event,
     Events,
     EventTime,
     FileLineage,
     LargeChangeDetail,
+    Link,
     ModuleSplitDetail,
+    Moment,
+    NoiseKind,
     Note,
     NoteKind,
+    OwnershipShiftDetail,
+    Person,
+    ReleaseDetail,
     RestructureDetail,
     RevertDetail,
     Rule,
     Scale,
 )
+from git_repository_historian.analysers.noise import NoiseRules
+from git_repository_historian.analysers.people import group_people
 from git_repository_historian.analysers.settings import AnalyserSettings
+from git_repository_historian.analysers.weighting import DAY_SECONDS
 from git_repository_historian.models import ChangeKind, CommitReferenceKind
 from git_repository_historian.store.aggregates import ReadView
 from git_repository_historian.store.models import CommitChanges, PathKey, Selection, Visibility
 
 REACHABLE: Final = frozenset({Visibility.REACHABLE})
 MAD_SCALE: Final = 0.6745
+TAG_PREFIX: Final = "refs/tags/"
 DETECTORS: Final = (
     Analyser.LARGE_CHANGE,
     Analyser.REVERT,
     Analyser.RESTRUCTURE,
     Analyser.MODULE_SPLIT,
+    Analyser.DEPENDENCY_CHANGE,
+    Analyser.OWNERSHIP_SHIFT,
+    Analyser.RELEASE,
 )
 
 
@@ -96,7 +110,7 @@ class _Context:
         self,
         analyser: Analyser,
         found: list[Event],
-        target: Eligibility,
+        target: Eligibility | None,
         notes: Iterable[Note] = (),
         *,
         ran: bool = True,
@@ -104,12 +118,15 @@ class _Context:
     ) -> Detection:
         shown = tuple(found if limit is None else found[:limit])
         supporting = (commit for event in found for commit in event.commits)
-        evidence = build_evidence(
-            self.view.state(),
-            supporting,
-            target.left_out,
-            [*counted_notes(target.counted), *notes],
-        )
+        if target is None:
+            evidence = build_evidence(self.view.state(), supporting, notes=notes)
+        else:
+            evidence = build_evidence(
+                self.view.state(),
+                supporting,
+                target.left_out,
+                [*counted_notes(target.counted), *notes],
+            )
         return Detection(analyser, ran, shown, len(found), evidence)
 
 
@@ -383,12 +400,219 @@ def _split_order(event: Event) -> tuple[int, int, str]:
     return (-detail.moved, -event.seconds, event.commit)
 
 
+def _month(seconds: int) -> str:
+    return datetime.fromtimestamp(seconds, UTC).strftime("%Y-%m")
+
+
+def _dependency_event(
+    items: list[tuple[CommitChanges, tuple[PathKey, ...]]], *, bot: bool
+) -> Event:
+    newest = items[-1][0]
+    files = tuple(dict.fromkeys(path for _, paths in items for path in paths))
+    return Event(
+        Analyser.DEPENDENCY_CHANGE,
+        (Rule.BOT_MONTH if bot else Rule.MANIFEST_CHANGED,),
+        newest.commit,
+        newest.author_seconds,
+        EventTime.AUTHOR,
+        tuple(item.commit for item, _ in items),
+        DependencyChangeDetail(
+            files, len(items), bot, _month(newest.author_seconds) if bot else None
+        ),
+    )
+
+
+def _dependency_changes(context: _Context, limit: int | None) -> Detection:
+    settings = context.settings
+    target = context.eligible(Analyser.DEPENDENCY_CHANGE)
+    manifests = NoiseRules(
+        (
+            *settings.detectors.dependency_change.manifests,
+            *settings.noise.get(NoiseKind.LOCKFILES, ()),
+        ),
+        (),
+        (),
+        (),
+    )
+    bots = NoiseRules((), (), (), settings.noise.get(NoiseKind.AUTHORS, ()))
+    authors = {identity.key: identity for identity in context.view.people()}
+    found: list[Event] = []
+    months: dict[str, list[tuple[CommitChanges, tuple[PathKey, ...]]]] = {}
+    for item in context.touching(target.selection):
+        paths = tuple(
+            dict.fromkeys(
+                path
+                for change in item.changes
+                for path in (change.new_path or change.old_path,)
+                if path is not None
+                and manifests.path_is_noise(path)
+                and context.target.holds(path, item.author_seconds)
+            )
+        )
+        if not paths:
+            continue
+        author = authors.get(item.author)
+        if author is not None and bots.author_is_noise(author):
+            months.setdefault(_month(item.author_seconds), []).append((item, paths))
+        else:
+            found.append(_dependency_event([(item, paths)], bot=False))
+    found.extend(_dependency_event(items, bot=True) for items in months.values())
+    found.sort(key=lambda event: (-event.seconds, event.commit))
+    return context.detection(Analyser.DEPENDENCY_CHANGE, found, target, limit=limit)
+
+
+@dataclass(frozen=True, slots=True)
+class _Authored:
+    commit: str
+    person: Person
+    seconds: int
+
+
+def _top(rows: list[_Authored]) -> tuple[Person, float] | None:
+    counts: dict[str, int] = {}
+    persons: dict[str, Person] = {}
+    for row in rows:
+        counts[row.person.key] = counts.get(row.person.key, 0) + 1
+        persons[row.person.key] = row.person
+    ranked = sorted(counts.values(), reverse=True)
+    if not ranked or (len(ranked) > 1 and ranked[0] == ranked[1]):
+        return None
+    key = next(key for key, count in counts.items() if count == ranked[0])
+    return persons[key], ranked[0] / len(rows)
+
+
+def _ownership_shifts(context: _Context, limit: int | None) -> Detection:
+    rules = context.settings.detectors.ownership_shift
+    view = context.view
+    target = context.eligible(Analyser.OWNERSHIP_SHIFT)
+    newest = view.newest_author_seconds(context.base.visibility)
+    people = group_people(view.people())
+    rows: list[tuple[str, int, int]]
+    if context.target.lineage is not None:
+        rows = [
+            (item.commit, item.author, item.author_seconds)
+            for item in context.touching(target.selection)
+        ]
+    else:
+        rows = [
+            (item.commit, item.author, item.author_seconds)
+            for item in view.area_commits(target.selection)
+        ]
+    found: list[Event] = []
+    if newest is not None and rows:
+        span = rules.window_days * DAY_SECONDS
+        windows: dict[int, list[_Authored]] = {}
+        for commit, author, seconds in rows:
+            windows.setdefault((newest - seconds) // span, []).append(
+                _Authored(commit, people.of(author), seconds)
+            )
+        for index in sorted(windows):
+            older, newer = windows.get(index + 1, []), windows[index]
+            if min(len(older), len(newer)) < rules.minimum_commits:
+                continue
+            before, after = _top(older), _top(newer)
+            if before is None or after is None or before[0].key == after[0].key:
+                continue
+            if after[1] < rules.minimum_share:
+                continue
+            gained = [row for row in newer if row.person.key == after[0].key]
+            held = [row for row in older if row.person.key == before[0].key]
+            first = min(gained, key=lambda row: (row.seconds, row.commit))
+            found.append(
+                Event(
+                    Analyser.OWNERSHIP_SHIFT,
+                    (Rule.NEW_TOP_HOLDER,),
+                    first.commit,
+                    first.seconds,
+                    EventTime.AUTHOR,
+                    tuple(row.commit for row in (*held, *gained)),
+                    OwnershipShiftDetail(
+                        before[0],
+                        after[0],
+                        before[1],
+                        after[1],
+                        len(older),
+                        len(newer),
+                        newest - (index + 1) * span,
+                        newest - index * span,
+                    ),
+                )
+            )
+    found.sort(key=_shift_order)
+    return context.detection(Analyser.OWNERSHIP_SHIFT, found, target, limit=limit)
+
+
+def _shift_order(event: Event) -> tuple[float, int, str]:
+    detail = event.detail
+    assert isinstance(detail, OwnershipShiftDetail)
+    return (-detail.after_share, -event.seconds, event.commit)
+
+
+def _within(seconds: int, since: datetime | None, until: datetime | None) -> bool:
+    for limit, later in ((since, True), (until, False)):
+        if limit is None:
+            continue
+        if limit.utcoffset() is None:
+            raise ValueError("dates need a time zone")
+        bound = int(limit.timestamp())
+        if (seconds < bound) if later else (seconds > bound):
+            return False
+    return True
+
+
+def _releases(context: _Context, limit: int | None) -> Detection:
+    pattern = context.settings.release_tags
+    base = context.base
+    found: list[Event] = []
+    for tag in context.view.tags():
+        if tag.name is None or tag.commit is None or tag.committer_seconds is None:
+            continue
+        name = tag.name.removeprefix(TAG_PREFIX)
+        if (
+            tag.visibility in base.visibility
+            and pattern.fullmatch(name) is not None
+            and _within(tag.committer_seconds, base.since, base.until)
+        ):
+            found.append(
+                Event(
+                    Analyser.RELEASE,
+                    (Rule.VERSION_TAG,),
+                    tag.commit,
+                    tag.committer_seconds,
+                    EventTime.COMMITTER,
+                    (tag.commit,),
+                    ReleaseDetail(name),
+                )
+            )
+    found.sort(key=lambda event: (-event.seconds, event.commit))
+    return context.detection(Analyser.RELEASE, found, None, limit=limit)
+
+
 _RUNS: Final[dict[Analyser, Callable[[_Context, int | None], Detection]]] = {
     Analyser.LARGE_CHANGE: _large_changes,
     Analyser.REVERT: _reverts,
     Analyser.RESTRUCTURE: _restructure_events,
     Analyser.MODULE_SPLIT: _module_splits,
+    Analyser.DEPENDENCY_CHANGE: _dependency_changes,
+    Analyser.OWNERSHIP_SHIFT: _ownership_shifts,
+    Analyser.RELEASE: _releases,
 }
+
+
+def _timeline(context: _Context, detections: Iterable[Detection]) -> tuple[Moment, ...]:
+    shown = [event for detection in detections for event in detection.events]
+    commits = {event.commit for event in shown}
+    links: dict[str, list[Link]] = {}
+    if commits:
+        whole = replace(context.base, since=None, until=None)
+        for reference in context.view.references(whole):
+            if reference.commit in commits:
+                links.setdefault(reference.commit, []).append(
+                    Link(reference.kind, reference.commit, reference.target)
+                )
+    order = {detector: number for number, detector in enumerate(DETECTORS)}
+    shown.sort(key=lambda event: (event.seconds, order[event.detector], event.commit))
+    return tuple(Moment(event, tuple(links.get(event.commit, ()))) for event in shown)
 
 
 def events(
@@ -421,4 +645,11 @@ def events(
         _Target(lineage, folder),
     )
     detections = tuple(_RUNS[detector](context, limit) for detector in chosen)
-    return Events(path, folder, detections, lineage, visibility != REACHABLE)
+    return Events(
+        path,
+        folder,
+        detections,
+        _timeline(context, detections),
+        lineage,
+        visibility != REACHABLE,
+    )
