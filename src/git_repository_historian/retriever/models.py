@@ -94,6 +94,8 @@ class NoteKind(StrEnum):
     MERGE_CODE_NOT_SEARCHED = "merge_code_not_searched"
     WHOLE_FILE = "whole_file"
     NO_TOPIC_FILES = "no_topic_files"
+    NAME_NOT_FOUND = "name_not_found"
+    RENAMED = "renamed"
 
 
 @dataclass(frozen=True, slots=True)
@@ -135,7 +137,7 @@ class Candidate:
 
 @dataclass(frozen=True, slots=True)
 class NotFound:
-    asked: tuple[str, ...]
+    asked: tuple[str, ...] = field(repr=False)
     similar: tuple[PathKey, ...]
     commits_searched: int
 
@@ -211,6 +213,7 @@ class Note:
     kind: NoteKind
     count: int = 0
     target: Target | None = None
+    asked: str | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True, slots=True)
