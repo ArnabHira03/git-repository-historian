@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import re
 import sqlite3
-import unicodedata
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import AbstractContextManager, contextmanager
 from datetime import UTC, datetime
@@ -62,45 +61,13 @@ from git_repository_historian.store.records import (
     parse,
     to_blob,
 )
+from git_repository_historian.store.search import check_limit, search_expression, to_seconds
 
 DEFAULT_LIMIT: Final = 100
-MAXIMUM_LIMIT: Final = 10_000
-MAXIMUM_SEARCH: Final = 10_000
 _OBJECT_ID: Final = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 _LATEST: Final = Cursor((1 << 63) - 1, (1 << 63) - 1, 0)
 
 T = TypeVar("T")
-
-
-def _is_searchable(character: str) -> bool:
-    category = unicodedata.category(character)
-    return category[0] in "LN" or category == "Co"
-
-
-def search_expression(text: str, *, phrase: bool, prefix: bool) -> str:
-    if not isinstance(text, str) or len(text) > MAXIMUM_SEARCH:
-        raise SearchRequestError(f"search text must be at most {MAXIMUM_SEARCH} characters")
-    usable = text.replace("\0", " ").encode("utf-8", "replace").decode("utf-8")
-    words = [usable] if phrase else usable.split()
-    words = [word for word in words if any(map(_is_searchable, word))]
-    if not words:
-        raise SearchRequestError("search text needs at least one letter or digit")
-    quoted = ['"' + word.replace('"', '""') + '"' for word in words]
-    if prefix:
-        quoted = [word + " *" for word in quoted]
-    return " ".join(quoted)
-
-
-def _seconds(when: datetime) -> int:
-    if when.utcoffset() is None:
-        raise SearchRequestError("dates need a time zone")
-    return int(when.timestamp())
-
-
-def _check_limit(limit: int) -> int:
-    if type(limit) is not int or not 0 < limit <= MAXIMUM_LIMIT:
-        raise SearchRequestError(f"the limit must be between 1 and {MAXIMUM_LIMIT}")
-    return limit
 
 
 def read_state(connection: sqlite3.Connection, outdated: Outdated | None = None) -> IndexState:
@@ -193,7 +160,7 @@ class HistoryIndex:
             self._viewing = True
             try:
                 stamp = Stamp(self._current.name, read_revision(connection))
-                view = ReadView(connection, ViewState(self._state(), stamp))
+                view = ReadView(connection, ViewState(self._state(), stamp), self._records)
                 try:
                     yield view
                 finally:
@@ -239,10 +206,10 @@ class HistoryIndex:
         values: list[Any] = []
         if since is not None:
             where.append("c.committer_seconds >= ?")
-            values.append(_seconds(since))
+            values.append(to_seconds(since))
         if until is not None:
             where.append("c.committer_seconds <= ?")
-            values.append(_seconds(until))
+            values.append(to_seconds(until))
         with self._reading():
             if person is not None:
                 people = self._people(person)
@@ -418,7 +385,7 @@ class HistoryIndex:
         row: str,
         position: str = "0",
     ) -> Page[T]:
-        wanted = _check_limit(limit)
+        wanted = check_limit(limit)
         start = after or _LATEST
         conditions = list(where)
         if not include_gone:
