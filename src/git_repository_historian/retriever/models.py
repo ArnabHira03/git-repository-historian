@@ -195,12 +195,23 @@ class Representative:
 
 @dataclass(frozen=True, slots=True)
 class Findings:
-    target: Target
+    target: Target | None
     representative: Representative | None = None
     ownership: Ownership | None = None
     partners: Partners | None = None
     pairs: Pairs | None = None
     events: Events | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Expected:
+    intent: Intent
+    kind: RequirementKind
+    target: Target | None = None
+    file: PathKey | None = None
+    groups: tuple[tuple[str, ...], ...] = ()
+    each: int = 1
+    required: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

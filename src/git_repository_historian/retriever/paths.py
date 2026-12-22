@@ -54,6 +54,11 @@ class FileNames:
         rows = self._rows[key]
         return bool(rows) and rows[-1].kind is ChangeKind.DELETED
 
+    def last_commit(self, key: PathKey) -> str | None:
+        self.read((key,))
+        rows = self._rows[key]
+        return rows[-1].commit if rows else None
+
 
 def touching_commits(
     view: ReadView, files: Iterable[tuple[PathKey, Iterable[PathKey]]]

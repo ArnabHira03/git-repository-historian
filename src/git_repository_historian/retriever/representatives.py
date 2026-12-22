@@ -34,6 +34,7 @@ _BREAKS: Final = re.compile(r"[\W_]+")
 @dataclass(frozen=True, slots=True)
 class TopicFiles:
     files: tuple[Representative, ...]
+    commits: frozenset[str]
     notes: tuple[Note, ...]
 
 
@@ -53,7 +54,7 @@ def topic_files(
 ) -> TopicFiles:
     if target.text is None or target.kind not in (TargetKind.TOPIC, TargetKind.NAME):
         raise ValueError("only a topic or a code name is represented by files")
-    words = target.kind is TargetKind.TOPIC and target.text not in plan.phrases
+    words = by_words(target, plan)
     noise = analyser_settings.noise_for(Analyser.OWNERSHIP)
     shapes = _shapes(target.text.split() if words else (target.text,))
     names = FileNames(view)
@@ -85,7 +86,11 @@ def topic_files(
         notes.append(Note(NoteKind.WHOLE_FILE, len(found), target))
     else:
         notes.append(Note(NoteKind.NO_TOPIC_FILES, target=target))
-    return TopicFiles(found, tuple(notes))
+    return TopicFiles(found, frozenset(commits), tuple(notes))
+
+
+def by_words(target: Target, plan: QuestionPlan) -> bool:
+    return target.kind is TargetKind.TOPIC and target.text not in plan.phrases
 
 
 def _matches(view: ReadView, names: FileNames, tier: Iterable[Search]) -> _Matches:
