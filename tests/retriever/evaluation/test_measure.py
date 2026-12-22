@@ -5,7 +5,9 @@ from dataclasses import replace
 
 import pytest
 
+from git_repository_historian.retriever.models import Intent
 from git_repository_historian.retriever.settings import RetrieverSettings
+from tests.retriever.evaluation.criteria import judge
 from tests.retriever.evaluation.measure import (
     LED,
     REPOSITORIES,
@@ -15,6 +17,8 @@ from tests.retriever.evaluation.measure import (
     check_labels,
     score,
     summarise,
+    summarise_groups,
+    supplied_plan,
 )
 from tests.retriever.evaluation.question import Asked, Question
 from tests.store.conftest import Store
@@ -28,8 +32,10 @@ def _question(
     targets: tuple[str, ...] = ("src/app.py", "docs/"),
     commits: tuple[str, ...] = (),
     leaders: tuple[tuple[str, ...], ...] = (),
+    facts: tuple[tuple[str, ...], ...] = (),
 ) -> Question:
-    return Question("q", "?", asked or (Asked.WHY_EXISTS,), targets, commits, False, "r", leaders)
+    chosen = asked or (Asked.WHY_EXISTS,)
+    return Question("q", "?", chosen, targets, commits, False, "r", leaders, None, facts)
 
 
 def _observed(
@@ -41,9 +47,11 @@ def _observed(
     before: tuple[str, ...] = (),
     after: tuple[str, ...] = (),
     leads: tuple[str, ...] = (),
+    verified: tuple[str, ...] = (),
 ) -> Observed:
+    stop = "requirements_met"
     return Observed(
-        outcome, intents, places, leading, before, after, leads, "requirements_met", 20, 1.0
+        outcome, intents, places, leading, before, after, leads, stop, 20, 1.0, verified
     )
 
 
@@ -60,13 +68,55 @@ def test_ranks_are_counted_before_and_after_refinement() -> None:
 
 
 def test_failures_are_sorted_by_the_first_stage_that_failed() -> None:
-    question = _question(commits=("a", "b"))
+    question = _question(commits=("a", "b"), facts=(("a",), ("b",)))
     low = (*FILLER, "a", "b")
     assert score(question, _observed(after=low)).failure == "ranking"
     assert score(question, _observed(after=(*FILLER, "a"))).failure == "retrieval"
     assert score(question, _observed(after=low, intents=("evolution",))).failure == "interpretation"
     assert score(question, _observed(after=low, places=("b.py",))).failure == "interpretation"
     assert score(question, _observed(outcome="not_found")).failure == "interpretation"
+
+
+def test_one_commit_of_each_fact_is_enough() -> None:
+    question = _question(commits=("a", "b", "c"), facts=(("a", "b"), ("c",)))
+    found = score(
+        question, _observed(before=("c", *FILLER, "a"), after=("b", "c"), verified=("c",))
+    )
+    assert found.failure is None
+    assert found.facts_before == (TOP + 2, 1)
+    assert found.facts_after == (1, 2)
+    assert found.stopped_early
+    total = summarise([found])
+    assert (total["facts_before"], total["facts_after"], total["facts_read"]) == (1, 2, 1)
+    assert (total["sufficient"], total["stopped_early"]) == (1, 1)
+
+
+def test_reading_every_known_fact_is_not_stopping_early() -> None:
+    question = _question(commits=("a", "b"), facts=(("a",), ("b",)))
+    found = score(question, _observed(before=("a",), after=("a",), verified=("a",)))
+    assert found.stopped_early is False
+    assert found.failure == "retrieval"
+
+
+def test_ownership_and_co_change_are_summarised_apart() -> None:
+    asked = (Asked.OWNERSHIP, Asked.CHANGES_TOGETHER, Asked.WHY_EXISTS)
+    found = [score(_question(intent), _observed()) for intent in asked]
+    groups = summarise_groups(found)
+    assert {name: group["questions"] for name, group in groups.items()} == {
+        "all": 3,
+        "ownership": 1,
+        "changes_together": 1,
+        "why_when_how": 1,
+    }
+
+
+def test_a_supplied_plan_takes_the_intents_and_targets_from_the_label() -> None:
+    question = _question(Asked.EVOLUTION, targets=("docs/", "a.py"), commits=("a",))
+    plan = supplied_plan(replace(question, text="Who owns `other.py`?"))
+    assert plan.intents == (Intent.EVOLUTION,)
+    assert plan.paths == ("docs", "a.py")
+    whole = supplied_plan(replace(_question(Asked.OWNERSHIP, targets=()), text="Who?"))
+    assert (whole.paths, whole.words) == ((), ())
 
 
 def test_commits_below_the_top_in_leads_and_absent_are_counted_apart() -> None:
@@ -130,7 +180,7 @@ def test_an_empty_summary_has_no_rates() -> None:
 def test_a_small_repository_is_asked_and_scored(store: Store) -> None:
     head = store.repo.commit_file("app.py", "limit = 1\n", "Add app because limits are needed")
     question = _question(targets=("app.py",), commits=(head,))
-    asked = replace(question, text="Why does app.py exist?")
+    asked = replace(question, text="Why does app.py exist?", facts=((head,),))
     assert check_labels(store.repo.path, head, [asked]) == []
     missing = replace(question, commits=("0" * 40,))
     assert len(check_labels(store.repo.path, "0" * 40, [missing])) == 2
@@ -156,3 +206,11 @@ def test_labels_are_well_formed(name: str) -> None:
         or not all(question.leaders)
     ]
     assert malformed == []
+
+
+def test_criteria_count_an_unlocated_target_as_missed() -> None:
+    found = score(_question(facts=(("a",),)), _observed(places=(), after=("a",)))
+    judged = {item.name: item for item in judge(summarise_groups([found]), supplied=False)}
+    assert not judged["target found"].passed
+    assert judged["facts in the top 20"].passed
+    assert judged["stopped early"].passed
