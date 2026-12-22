@@ -12,6 +12,12 @@ class Asked(StrEnum):
     OWNERSHIP = "ownership"
 
 
+class Basis(StrEnum):
+    ALL_TIME = "all_time"
+    RECENT = "recent"
+    WEIGHTED = "weighted"
+
+
 @dataclass(frozen=True, slots=True)
 class Question:
     key: str
@@ -22,3 +28,5 @@ class Question:
     held_out: bool
     reason: str
     leaders: tuple[tuple[str, ...], ...] = ()
+    basis: Basis | None = None
+    facts: tuple[tuple[str, ...], ...] = ()

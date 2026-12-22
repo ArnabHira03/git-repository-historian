@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Final
 
-from tests.retriever.evaluation.question import Asked, Question
+from tests.retriever.evaluation.question import Asked, Basis, Question
 
 PIN: Final = "e44a74aa314719656369f5f6773fe0d358f8a8cd"
 
@@ -10,14 +10,15 @@ QUESTIONS: Final[tuple[Question, ...]] = (
     Question(
         key="gson-01",
         text="What problem is ReflectionAccessFilter meant to solve, and when did it arrive?",
-        asked=(Asked.WHY_EXISTS,),
+        asked=(Asked.WHY_EXISTS, Asked.WHEN_CHANGED),
         targets=("gson/src/main/java/com/google/gson/ReflectionAccessFilter.java",),
         commits=("e82637c4856b026f1ff2575c5e3d60c516391b79",),
         held_out=False,
         reason=(
-            "The file is added by the 2022 commit that lets users block or limit reflective "
-            "access to classes."
+            "The file is added on 17 April 2022 by the commit that lets users block or limit "
+            "reflective access to classes."
         ),
+        facts=(("e82637c4856b026f1ff2575c5e3d60c516391b79",),),
     ),
     Question(
         key="gson-02",
@@ -30,6 +31,7 @@ QUESTIONS: Final[tuple[Question, ...]] = (
             "The commit that adds the file says exception messages should link to the "
             "troubleshooting guide."
         ),
+        facts=(("cbad1aa79f9a41f0e0887c2c0159fa9aee1cdf3b",),),
     ),
     Question(
         key="gson-03",
@@ -42,6 +44,7 @@ QUESTIONS: Final[tuple[Question, ...]] = (
             "The commit that adds the file says these library rules are applied automatically "
             "for all users of Gson."
         ),
+        facts=(("43396e45fd1f03e408e0e83b168a72a0f3e0b84e",),),
     ),
     Question(
         key="gson-04",
@@ -53,6 +56,8 @@ QUESTIONS: Final[tuple[Question, ...]] = (
             "gson/src/main/java/com/google/gson/GsonBuilder.java",
             "gson/src/main/java/com/google/gson/internal/ConstructorConstructor.java",
             "gson/src/main/java/com/google/gson/internal/UnsafeAllocator.java",
+            "gson/src/main/java/com/google/gson/UnsafeAllocator.java",
+            "gson/src/main/java/com/google/gson/internal/$UnsafeAllocator.java",
         ),
         commits=("615c8835d309e1be512dd98809b48332ce70250d",),
         held_out=True,
@@ -60,6 +65,7 @@ QUESTIONS: Final[tuple[Question, ...]] = (
             "The wording avoids the name disableJdkUnsafe, which this commit adds to "
             "GsonBuilder and ConstructorConstructor."
         ),
+        facts=(("615c8835d309e1be512dd98809b48332ce70250d",),),
     ),
     Question(
         key="gson-05",
@@ -70,6 +76,8 @@ QUESTIONS: Final[tuple[Question, ...]] = (
             "gson/src/main/java/com/google/gson/internal/LazilyParsedNumber.java",
             "gson/src/main/java/com/google/gson/ToNumberPolicy.java",
             "gson/src/main/java/com/google/gson/internal/bind/TypeAdapters.java",
+            "gson/src/main/java/com/google/gson/LazilyParsedNumber.java",
+            "extras/src/main/java/com/google/gson/mini/TypeAdapters.java",
         ),
         commits=("6a9d240f786bfe6602ae5dafd6da23b4fb3043fc",),
         held_out=False,
@@ -77,45 +85,66 @@ QUESTIONS: Final[tuple[Question, ...]] = (
             "NumberLimits is added by the commit that puts limits on BigDecimal and BigInteger "
             "deserialization."
         ),
+        facts=(("6a9d240f786bfe6602ae5dafd6da23b4fb3043fc",),),
     ),
     Question(
         key="gson-06",
         text="Why do the SQL date and time adapters sit in a package of their own?",
         asked=(Asked.WHY_EXISTS,),
-        targets=("gson/src/main/java/com/google/gson/internal/sql/",),
+        targets=(
+            "gson/src/main/java/com/google/gson/internal/sql/",
+            "gson/src/main/java/com/google/gson/internal/bind/SqlDateTypeAdapter.java",
+            "gson/src/main/java/com/google/gson/internal/bind/TimeTypeAdapter.java",
+        ),
         commits=("380c4ec12c7a8b2b85cc3a8ac78b3f123162c70c",),
         held_out=False,
         reason=(
             "This commit moves the adapters out of internal/bind by rename so that the java.sql "
             "dependency is optional."
         ),
+        facts=(("380c4ec12c7a8b2b85cc3a8ac78b3f123162c70c",),),
     ),
     Question(
         key="gson-07",
         text="There used to be a codegen module. When was it dropped?",
         asked=(Asked.WHEN_CHANGED,),
-        targets=("codegen/",),
+        targets=(
+            "codegen/",
+            "gson/gson-codegen/",
+        ),
         commits=("b2b1424582f973457e15f4eeba35cd3c0c0ed2b6",),
         held_out=False,
         reason=(
             "The commit deletes every file under codegen and removes the module from the parent "
             "pom."
         ),
+        facts=(("b2b1424582f973457e15f4eeba35cd3c0c0ed2b6",),),
     ),
     Question(
         key="gson-08",
         text="What was GraphAdapterBuilder for, and why is it gone?",
         asked=(Asked.WHEN_CHANGED, Asked.WHY_EXISTS),
-        targets=("extras/src/main/java/com/google/gson/graph/GraphAdapterBuilder.java",),
+        targets=(
+            "extras/src/main/java/com/google/gson/graph/GraphAdapterBuilder.java",
+            "extras/src/main/java/com/google/gson/graph/GraphTypeAdapterFactory.java",
+        ),
         commits=(
             "6ec6caa49da4fb28dcf51428dcb45838d98b7966",
+            "6cca23c172612aded9ee2996a5177cb7b9a84390",
             "dbf0f0416596add88c9d38b3e80b4e44059863ca",
         ),
         held_out=True,
         reason=(
-            "The first commit adds circular reference support as an extension and the second "
-            "deletes it because nothing uses it and it blocked a change to reflective "
-            "construction."
+            "The first commit adds circular reference support as GraphTypeAdapterFactory, the "
+            "second replaces that file with GraphAdapterBuilder, and the last deletes it "
+            "because nothing uses it and it blocked a change to reflective construction."
+        ),
+        facts=(
+            (
+                "6ec6caa49da4fb28dcf51428dcb45838d98b7966",
+                "dbf0f0416596add88c9d38b3e80b4e44059863ca",
+            ),
+            ("dbf0f0416596add88c9d38b3e80b4e44059863ca",),
         ),
     ),
     Question(
@@ -129,15 +158,23 @@ QUESTIONS: Final[tuple[Question, ...]] = (
             "gson/src/main/java/com/google/gson/stream/JsonReader.java",
             "gson/src/main/java/com/google/gson/JsonParser.java",
             "gson/src/main/java/com/google/gson/Gson.java",
+            "gson/src/main/java/com/google/gson/stream/JsonReader2.java",
         ),
         commits=(
             "0a3f5fa801954b07d0041d8a7dc6f87dc210a470",
             "1c5f5132d8cc9b3578070b8c570ccf8d8d2e8f8c",
+            "b649f2768c2e3f313b3f08ec54a39746bd43cfe6",
         ),
         held_out=False,
         reason=(
-            "The first commit requires quotes even in lenient mode and the second, eight days "
-            "later, reverts most of it."
+            "The first commit makes JsonReader reject unquoted strings even in lenient mode. "
+            "The second, eight days later, says it reverts most of that but only restores "
+            "Gson.java and JsonParser.java. The third, in February 2011, accepts unquoted "
+            "strings in lenient mode again."
+        ),
+        facts=(
+            ("0a3f5fa801954b07d0041d8a7dc6f87dc210a470",),
+            ("b649f2768c2e3f313b3f08ec54a39746bd43cfe6",),
         ),
     ),
     Question(
@@ -155,11 +192,12 @@ QUESTIONS: Final[tuple[Question, ...]] = (
             "The commit makes LinkedHashMap the default because the JDK and Android already "
             "have equal DoS protection."
         ),
+        facts=(("866bc38923123f4ad8025c3c363511deb4380edf",),),
     ),
     Question(
         key="gson-11",
         text=("What happened to the Unsafe hack that silenced illegal access warnings on Java 9?"),
-        asked=(Asked.WHEN_CHANGED, Asked.WHY_EXISTS),
+        asked=(Asked.WHEN_CHANGED,),
         targets=(
             "gson/src/main/java/com/google/gson/internal/reflect/UnsafeReflectionAccessor.java",
             "gson/src/main/java/com/google/gson/internal/reflect/ReflectionAccessor.java",
@@ -174,6 +212,7 @@ QUESTIONS: Final[tuple[Question, ...]] = (
             "The first commit adds UnsafeReflectionAccessor and the second reverts it because "
             "it goes against the module system and fails on newer Java versions."
         ),
+        facts=(("b0595c595bd2c052cd05e0283bb37b67c02bd06f",),),
     ),
     Question(
         key="gson-12",
@@ -191,6 +230,10 @@ QUESTIONS: Final[tuple[Question, ...]] = (
             "The first commit reformats 229 files and the second adds the spotless plugin a "
             "week later."
         ),
+        facts=(
+            ("2c94c757a6a9426cc2fe47bc1c63f69e7c73b7b4",),
+            ("d58e2c93825a3a589d74ead0ce19d976b1065b5e",),
+        ),
     ),
     Question(
         key="gson-13",
@@ -201,6 +244,7 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         asked=(Asked.EVOLUTION,),
         targets=(),
         commits=(
+            "c5f1df10175c254b823fc019832bf1bf7b71e929",
             "25c6ae177b1ca56db7f3c29eb574bdd032a06165",
             "7e760143fdc8b689daeebdee33ad6ea7d0a62a56",
             "d391584d48ce87a36c88e804711a5f187e0b9086",
@@ -208,8 +252,15 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         ),
         held_out=True,
         reason=(
-            "In late 2011 these commits remove the navigator and visitor classes, merge "
-            "MiniGson into Gson and settle on factories for adapter lookup."
+            "The MiniGson prototype of July 2011 introduces type adapters and factories. "
+            "Later that year the other commits remove the navigator and visitor classes, "
+            "merge MiniGson into Gson and settle on factories for adapter lookup."
+        ),
+        facts=(
+            ("c5f1df10175c254b823fc019832bf1bf7b71e929",),
+            ("25c6ae177b1ca56db7f3c29eb574bdd032a06165",),
+            ("7e760143fdc8b689daeebdee33ad6ea7d0a62a56",),
+            ("1794182a560588973c6ec131e9c24bd39508433d",),
         ),
     ),
     Question(
@@ -220,6 +271,7 @@ QUESTIONS: Final[tuple[Question, ...]] = (
             "gson/src/main/java/com/google/gson/internal/Excluder.java",
             "gson/src/main/java/com/google/gson/ExclusionStrategy.java",
             "gson/src/main/java/com/google/gson/GsonBuilder.java",
+            "gson/src/main/java/com/google/gson/GsonExclusionStrategy.java",
         ),
         commits=(
             "839b0c2f94746b89c08212b9d199a174ae2c407b",
@@ -233,6 +285,12 @@ QUESTIONS: Final[tuple[Question, ...]] = (
             "The strategies are first prepared for the public API, then split by direction, and "
             "in 2011 folded into one class that is renamed to Excluder."
         ),
+        facts=(
+            ("839b0c2f94746b89c08212b9d199a174ae2c407b",),
+            ("114633fbf933c3085a189d20c62fadae0398fb39",),
+            ("fed332906debe74d0879c77a03825b66f7970c41",),
+            ("aa2f61b7d8defddc2a78de43b8042178241daedb",),
+        ),
     ),
     Question(
         key="gson-15",
@@ -243,6 +301,7 @@ QUESTIONS: Final[tuple[Question, ...]] = (
             "gson/src/main/java/com/google/gson/internal/bind/DateTypeAdapter.java",
             "gson/src/main/java/com/google/gson/internal/bind/util/ISO8601Utils.java",
             "gson/src/main/java/com/google/gson/internal/PreJava9DateFormatProvider.java",
+            "gson/src/main/java/com/google/gson/DefaultDateTypeAdapter.java",
         ),
         commits=(
             "bcd52a1fdc4883731ee25b79e2c3f6a7d578bf92",
@@ -256,22 +315,42 @@ QUESTIONS: Final[tuple[Question, ...]] = (
             "These commits add ISO 8601 parsing, handle Java 9 formats, make the adapter type "
             "safe, merge the duplicate adapter and fix setDateFormat."
         ),
+        facts=(
+            ("bcd52a1fdc4883731ee25b79e2c3f6a7d578bf92",),
+            ("0aaf5ff408a54eb7dc238d3569b5d1cef9273047",),
+            ("ea4ffde76ce780bcfa15f22d9296ee869bdc33bf",),
+            ("13be1d104d5a5d39a93ff8202de4e75adbfc40f6",),
+        ),
     ),
     Question(
         key="gson-16",
         text="Walk me through how module-info.java got to where it is today.",
         asked=(Asked.EVOLUTION,),
-        targets=("gson/src/main/java/module-info.java",),
+        targets=(
+            "gson/src/main/java/module-info.java",
+            "gson/src/main/java/com.google.gson/module-info.java",
+        ),
         commits=(
             "7ddac52748c59228cb86d08d60b417ce737a0563",
             "5bbc768fa6cd3e8a3a7bebf52b0ac1e4c6e0bd12",
+            "fc63a6af4c0b34e808b4b373d9f24ef72df42a04",
             "380c4ec12c7a8b2b85cc3a8ac78b3f123162c70c",
             "ca1df7f7e09f6b1a763882029dd7057f475b31de",
+            "dc20b7561af3a793e4945842040e956803b641c9",
         ),
         held_out=True,
         reason=(
-            "The file starts in a com.google.gson folder, is moved by a rename when the module "
-            "setup is fixed, and later has its java.sql and sun.misc requirements relaxed."
+            "The file starts in a com.google.gson folder and is moved by a rename when the "
+            "module setup is fixed. Its java.sql requirement becomes transitive and then "
+            "optional, and optional requirements on jdk.unsupported and the Error Prone "
+            "annotations are added."
+        ),
+        facts=(
+            ("7ddac52748c59228cb86d08d60b417ce737a0563",),
+            ("5bbc768fa6cd3e8a3a7bebf52b0ac1e4c6e0bd12",),
+            ("380c4ec12c7a8b2b85cc3a8ac78b3f123162c70c",),
+            ("ca1df7f7e09f6b1a763882029dd7057f475b31de",),
+            ("dc20b7561af3a793e4945842040e956803b641c9",),
         ),
     ),
     Question(
@@ -286,12 +365,25 @@ QUESTIONS: Final[tuple[Question, ...]] = (
             "43396e45fd1f03e408e0e83b168a72a0f3e0b84e",
             "ecb9f8c8adab5446225461b7f8aea16c79e2e104",
             "7b5629bcfca156051253db7d6f6510db5862a967",
+            "393db094dd089ea463bc1a215bd7971fd5feab42",
             "3e599c8fdbbd82472ad6dcedb735ea25237e7f5d",
+            "810e3560590bb807ed7113ccfff716aac21a3f33",
         ),
         held_out=False,
         reason=(
-            "The module starts as shrinker-test, gains cases as the default rules are adjusted "
-            "twice, and is then renamed to test-shrinker."
+            "The module starts as shrinker-test, gains cases as the default rules are "
+            "adjusted twice and for an unused class, is renamed to test-shrinker, and later "
+            "gains an interface implementation case."
+        ),
+        facts=(
+            ("43396e45fd1f03e408e0e83b168a72a0f3e0b84e",),
+            (
+                "ecb9f8c8adab5446225461b7f8aea16c79e2e104",
+                "7b5629bcfca156051253db7d6f6510db5862a967",
+                "393db094dd089ea463bc1a215bd7971fd5feab42",
+                "810e3560590bb807ed7113ccfff716aac21a3f33",
+            ),
+            ("3e599c8fdbbd82472ad6dcedb735ea25237e7f5d",),
         ),
     ),
     Question(
@@ -303,6 +395,8 @@ QUESTIONS: Final[tuple[Question, ...]] = (
             "gson/src/main/java/com/google/gson/internal/bind/ObjectTypeAdapter.java",
             "gson/src/main/java/com/google/gson/internal/bind/TypeAdapters.java",
             "gson/src/main/java/com/google/gson/internal/bind/JsonElementTypeAdapter.java",
+            "gson/src/main/java/com/google/gson/stream/JsonReader2.java",
+            "extras/src/main/java/com/google/gson/mini/TypeAdapters.java",
         ),
         commits=(
             "2d01d6a20f39881c692977564c1ea591d9f39027",
@@ -312,6 +406,10 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         reason=(
             "The first commit makes Object and JsonElement deserialization iterative to avoid "
             "stack overflows and the second adds a nesting limit to JsonReader."
+        ),
+        facts=(
+            ("2d01d6a20f39881c692977564c1ea591d9f39027",),
+            ("1039427ff0100293dd3cf967a53a55282c0fef6b",),
         ),
     ),
     Question(
@@ -327,14 +425,21 @@ QUESTIONS: Final[tuple[Question, ...]] = (
             "615c8835d309e1be512dd98809b48332ce70250d",
         ),
         held_out=False,
-        reason="Gson.java is by far the top partner, with about 49 shared commits out of 134.",
+        reason=(
+            "Gson.java is by far the top partner, with 52 shared commits out of 138, ahead of "
+            "DefaultTypeAdapters.java with 17. Counting every commit gives 63 of 149 and the "
+            "same leader."
+        ),
         leaders=(("gson/src/main/java/com/google/gson/Gson.java",),),
     ),
     Question(
         key="gson-20",
         text="Which files tend to be modified alongside TypeAdapters.java?",
         asked=(Asked.CHANGES_TOGETHER,),
-        targets=("gson/src/main/java/com/google/gson/internal/bind/TypeAdapters.java",),
+        targets=(
+            "gson/src/main/java/com/google/gson/internal/bind/TypeAdapters.java",
+            "extras/src/main/java/com/google/gson/mini/TypeAdapters.java",
+        ),
         commits=(
             "286843d4a90a4690e5e1f438c944569b3fbfb1d2",
             "c47db7bc13875db690bcfb76e02b1e1bbb3a3353",
@@ -344,8 +449,10 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         ),
         held_out=True,
         reason=(
-            "Gson.java is the top partner with about 41 shared commits, followed far behind by "
-            "DefaultTypeAdaptersTest.java and the old DefaultTypeAdapters.java."
+            "Gson.java is the top partner with 43 shared commits out of 96, followed far "
+            "behind by DefaultTypeAdaptersTest.java with 16, then ArrayTypeAdapter.java and "
+            "DefaultTypeAdapters.java with 14 each. Counting every commit gives 50 of 104 for "
+            "Gson.java, but puts ReflectiveTypeAdapterFactory.java second with 20."
         ),
         leaders=(("gson/src/main/java/com/google/gson/Gson.java",),),
     ),
@@ -353,7 +460,10 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         key="gson-21",
         text="What usually goes hand in hand with a change to JsonTreeWriter?",
         asked=(Asked.CHANGES_TOGETHER,),
-        targets=("gson/src/main/java/com/google/gson/internal/bind/JsonTreeWriter.java",),
+        targets=(
+            "gson/src/main/java/com/google/gson/internal/bind/JsonTreeWriter.java",
+            "gson/src/main/java/com/google/gson/internal/bind/JsonElementWriter.java",
+        ),
         commits=(
             "fdb93ae603b2f0fe47a3e510e2e3ede6e159a2ab",
             "70bda4b9c9eb8d0b567f8715a67dbada00b02216",
@@ -363,7 +473,8 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         held_out=False,
         reason=(
             "JsonTreeWriterTest.java is the top partner with 12 of 16 commits, followed by "
-            "JsonWriter.java with 6."
+            "JsonWriter.java with 6. Counting every commit gives 13 and 9 of 20 and the same "
+            "order."
         ),
         leaders=(
             (
@@ -381,7 +492,15 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         asked=(Asked.CHANGES_TOGETHER,),
         targets=(
             "gson/src/main/java/com/google/gson/annotations/JsonAdapter.java",
-            "gson/src/main/java/com/google/gson/internal/bind/JsonAdapterAnnotationTypeAdapterFactory.java",
+            (
+                "gson/src/main/java/com/google/gson/internal/bind/"
+                "JsonAdapterAnnotationTypeAdapterFactory.java"
+            ),
+            "gson/src/main/java/com/google/gson/annotations/Adapt.java",
+            (
+                "gson/src/main/java/com/google/gson/internal/bind/"
+                "AdaptAnnotationTypeAdapterFactory.java"
+            ),
         ),
         commits=(
             "67d512ee7db6eca139622591cd7ea5e46fa39c01",
@@ -392,9 +511,10 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         ),
         held_out=False,
         reason=(
-            "JsonAdapter.java changes most with JsonAdapterAnnotationTypeAdapterFactory.java, "
-            "then with JsonAdapterAnnotationOnClassesTest.java, "
-            "JsonAdapterAnnotationOnFieldsTest.java and ReflectiveTypeAdapterFactory.java."
+            "Over the 30 commits that touch either target, ReflectiveTypeAdapterFactory.java "
+            "leads with 12, then Gson.java with 11, JsonAdapterAnnotationOnClassesTest.java "
+            "with 10 and JsonAdapterAnnotationOnFieldsTest.java with 9. Counting every commit "
+            "gives 16, 14, 14 and 12 of 34."
         ),
         leaders=(
             ("gson/src/main/java/com/google/gson/internal/bind/ReflectiveTypeAdapterFactory.java",),
@@ -413,8 +533,10 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         ),
         held_out=True,
         reason=(
-            "GsonTypes.java, named $Gson$Types.java until 2025, is the top partner with about "
-            "12 shared commits, followed by TypeTokenTest.java with 9."
+            "GsonTypes.java, named $Gson$Types.java until 2025, is the top partner with 13 "
+            "shared commits out of 24, followed by TypeTokenTest.java with 10. Counting every "
+            "commit gives 17 of 32 for GsonTypes.java, but puts GsonBuilder.java second with "
+            "15, ahead of TypeTokenTest.java with 13."
         ),
         leaders=(
             (
@@ -441,8 +563,9 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         ),
         held_out=False,
         reason=(
-            "JsonObject.java with about 23 and JsonPrimitive.java with about 20 shared commits "
-            "lead, followed by JsonElement.java."
+            "JsonObject.java with 23 and JsonPrimitive.java with 20 of 43 commits lead, "
+            "followed by JsonElement.java with 15. Counting every commit gives 28, 22 and 18 "
+            "of 49 and the same order."
         ),
         leaders=(
             ("gson/src/main/java/com/google/gson/JsonObject.java",),
@@ -454,20 +577,22 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         key="gson-25",
         text="Who knows JsonReader.java best, going by past commits?",
         asked=(Asked.OWNERSHIP,),
-        targets=("gson/src/main/java/com/google/gson/stream/JsonReader.java",),
+        targets=(
+            "gson/src/main/java/com/google/gson/stream/JsonReader.java",
+            "gson/src/main/java/com/google/gson/stream/JsonReader2.java",
+        ),
         commits=(),
         held_out=False,
         reason=(
-            "Jesse Wilson leads the followed log with 41 non-merge commits, ahead of "
-            "Marcono1234 with 27."
+            "Weighted by recency, Éamonn McManus leads with 6.18 from 16 commits, ahead of "
+            "Marcono1234 with 5.36 from 27. Jesse Wilson has the most commits of all time, "
+            "41, but they are too old to rank."
         ),
         leaders=(
-            (
-                "Jesse Wilson",
-                "jwilson",
-            ),
+            ("Éamonn McManus",),
             ("Marcono1234",),
         ),
+        basis=Basis.WEIGHTED,
     ),
     Question(
         key="gson-26",
@@ -477,8 +602,8 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         commits=(),
         held_out=True,
         reason=(
-            "Inderjeet Singh leads the non-merge shortlog with 609 commits, plus 67 as "
-            "inder123, ahead of Jesse Wilson with 278."
+            "Inderjeet Singh leads with 676 non-merge commits, 67 of them as inder123, ahead "
+            "of Jesse Wilson with 295, 17 of them as jwilson, and Marcono1234 with 245."
         ),
         leaders=(
             (
@@ -490,6 +615,7 @@ QUESTIONS: Final[tuple[Question, ...]] = (
                 "jwilson",
             ),
         ),
+        basis=Basis.ALL_TIME,
     ),
     Question(
         key="gson-27",
@@ -499,13 +625,15 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         commits=(),
         held_out=False,
         reason=(
-            "Marcono1234 has 34 non-merge commits here, the most of any person, while "
-            "dependabot[bot] has 37 automated ones."
+            "Weighted by recency, Marcono1234 leads with 8.32 from 34 non-merge commits, "
+            "ahead of Éamonn McManus with 2.61 from 5. The 37 commits of dependabot[bot] are "
+            "left out."
         ),
         leaders=(
             ("Marcono1234",),
             ("Éamonn McManus",),
         ),
+        basis=Basis.WEIGHTED,
     ),
     Question(
         key="gson-28",
@@ -515,10 +643,11 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         commits=(),
         held_out=False,
         reason=(
-            "Marcono1234 has 14 of the non-merge commits to the file and nobody else has more "
-            "than 2."
+            "Weighted by recency, Marcono1234 leads with 1.82 from 14 of the 19 non-merge "
+            "commits. Nobody else has more than 0.34 or more than 2 commits."
         ),
         leaders=(("Marcono1234",),),
+        basis=Basis.WEIGHTED,
     ),
     Question(
         key="gson-29",
@@ -538,6 +667,7 @@ QUESTIONS: Final[tuple[Question, ...]] = (
                 "jwilson",
             ),
         ),
+        basis=Basis.ALL_TIME,
     ),
     Question(
         key="gson-30",
@@ -560,5 +690,6 @@ QUESTIONS: Final[tuple[Question, ...]] = (
                 "inder123",
             ),
         ),
+        basis=Basis.ALL_TIME,
     ),
 )

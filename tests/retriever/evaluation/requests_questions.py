@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Final
 
-from tests.retriever.evaluation.question import Asked, Question
+from tests.retriever.evaluation.question import Asked, Basis, Question
 
 PIN: Final = "76dfda3dbbe33933fa68700320ad889a3b97aa6a"
 
@@ -25,6 +25,7 @@ QUESTIONS: Final[tuple[Question, ...]] = (
             "567e12bf adds _bug.py to print the details maintainers keep asking bug reporters "
             "for, and 6d082ea9 renames it to help.py."
         ),
+        facts=(("567e12bfb8d0f4e2a4f6fddf0fab9ffbcbf6d49f",),),
     ),
     Question(
         key="requests-02",
@@ -44,6 +45,7 @@ QUESTIONS: Final[tuple[Question, ...]] = (
             "a module and 28666e5d made it alias the old import paths for backwards "
             "compatibility."
         ),
+        facts=(("28666e5d3ae04fede9a9078aba937b0ce6380adc",),),
     ),
     Question(
         key="requests-03",
@@ -55,6 +57,7 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         targets=(
             "src/requests/sessions.py",
             "requests/sessions.py",
+            "requests/session.py",
         ),
         commits=(
             "7ba5a534ae9fc24e40b3ae6c480c9075d684727e",
@@ -68,6 +71,12 @@ QUESTIONS: Final[tuple[Question, ...]] = (
             "strips the header when the root URL changes, and 857e9b7a and ea9436a5 refine the "
             "port and scheme exceptions."
         ),
+        facts=(
+            ("7ba5a534ae9fc24e40b3ae6c480c9075d684727e",),
+            ("3331e2aecdbf575dd60abef4df79c52d78610a83",),
+            ("857e9b7ac20c3accf4cc328f594aecb8b6a644a6",),
+            ("ea9436a5d6a5934a906e91202349aabf9af75d15",),
+        ),
     ),
     Question(
         key="requests-04",
@@ -80,6 +89,7 @@ QUESTIONS: Final[tuple[Question, ...]] = (
             "a94e9b53 adds the folder with a local TLS server so that tests stop using "
             "badssl.com and can cover mTLS."
         ),
+        facts=(("a94e9b5308ffcc3d2913ab873e9810a6601a67da",),),
     ),
     Question(
         key="requests-05",
@@ -92,6 +102,7 @@ QUESTIONS: Final[tuple[Question, ...]] = (
             "The message of c4367f23 blames an influx of low-quality, duplicated pull requests "
             "made with LLMs."
         ),
+        facts=(("c4367f231b5dc54f23f2983828562ce3a7555a8a",),),
     ),
     Question(
         key="requests-06",
@@ -106,6 +117,8 @@ QUESTIONS: Final[tuple[Question, ...]] = (
             "src/requests/utils.py",
             "requests/utils.py",
             "src/requests/sessions.py",
+            "requests/sessions.py",
+            "requests/session.py",
         ),
         commits=("40402cd0dd044b640b984d25233e1095fae9ec16",),
         held_out=True,
@@ -113,6 +126,7 @@ QUESTIONS: Final[tuple[Question, ...]] = (
             "40402cd0 adds _body_position and rewind_body so a file-like body can be sent again "
             "after a redirect."
         ),
+        facts=(("40402cd0dd044b640b984d25233e1095fae9ec16",),),
     ),
     Question(
         key="requests-07",
@@ -131,6 +145,7 @@ QUESTIONS: Final[tuple[Question, ...]] = (
             "2ed84f55 swaps the LGPL chardet for the MIT charset_normalizer to remove licence "
             "doubt for projects that bundle requests."
         ),
+        facts=(("2ed84f55b22f19a1e1e8eea2e50963dce62052d3",),),
     ),
     Question(
         key="requests-08",
@@ -153,6 +168,10 @@ QUESTIONS: Final[tuple[Question, ...]] = (
             "9a40d127 adds the shared default SSLContext, e1887993 guards it when ssl is missing "
             "and 90fee087 reverts the caching."
         ),
+        facts=(
+            ("9a40d1277807f0a4f26c9a37eea8ec90faa8aadc",),
+            ("90fee0876aea97c639b3bf698d83a12876d2f160",),
+        ),
     ),
     Question(
         key="requests-09",
@@ -167,6 +186,10 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         reason=(
             "32327f8f deletes the module contents and a1b6ef3f removes the empty file that was "
             "left behind; 15694fa2 drops the matching gevent extra."
+        ),
+        facts=(
+            ("32327f8f7c2f457d38130b5df664ec8f29cf3053",),
+            ("a1b6ef3f8563ee1b535b82eada0bd43fa0e5ae1a",),
         ),
     ),
     Question(
@@ -183,6 +206,7 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         commits=("96ba401c1296ab1dda74a2365ef36d88f7d144ef",),
         held_out=False,
         reason="96ba401c replaces the netloc splitting in get_netrc_auth with the parsed hostname.",
+        facts=(("96ba401c1296ab1dda74a2365ef36d88f7d144ef",),),
     ),
     Question(
         key="requests-11",
@@ -193,8 +217,9 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         held_out=True,
         reason=(
             "9cd2d334 deletes the file while adding the GitHub Actions run-tests workflow; the "
-            "earlier deletion 3da2f102 was undone by 0dd47525."
+            "earlier deletions e8135744 and 3da2f102 were undone by 30bcd55f and 0dd47525."
         ),
+        facts=(("9cd2d33489f95a97fdbb22a977ff4b7f51199702",),),
     ),
     Question(
         key="requests-12",
@@ -207,6 +232,7 @@ QUESTIONS: Final[tuple[Question, ...]] = (
             "The message of 8bce583b says it formally removes the remaining vestiges of Python "
             "2, across the library, setup.py and tests."
         ),
+        facts=(("8bce583b9547c7b82d44c8e97f37cf9a16cbe758",),),
     ),
     Question(
         key="requests-13",
@@ -232,6 +258,12 @@ QUESTIONS: Final[tuple[Question, ...]] = (
             "ef8563ab adds chunked requests by hand, 2da7fe08 moves them to urllib3, 24bcb9ea "
             "reverts that and 26bea1e4 brings it back for good."
         ),
+        facts=(
+            ("ef8563ab36c6b52834ee9c35f6f75a424cd9ceef",),
+            ("2da7fe08586aeaff614c017a9a834a22c937384a",),
+            ("24bcb9eab60d2db5e71979ea391b3e5675daff1f",),
+            ("26bea1e498d6e234fbc9ce8e07c0389bac73810b",),
+        ),
     ),
     Question(
         key="requests-14",
@@ -242,8 +274,11 @@ QUESTIONS: Final[tuple[Question, ...]] = (
             "requests/utils.py",
             "src/requests/sessions.py",
             "requests/sessions.py",
+            "requests/session.py",
+            "requests/models.py",
         ),
         commits=(
+            "b8561cda5e2bf9cb0129c2863ff52754e837ad85",
             "8da100f652793f95f7dfdad588c925dfac9e71a1",
             "2c914126ba0c4865dc37c0a70f481091112a7dac",
             "6d7e8a97bbefa287366bc5d0b0b8f789532e853a",
@@ -252,9 +287,16 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         ),
         held_out=True,
         reason=(
-            "8da100f6 respects no_proxy, 2c914126 adds IP ranges, 6d7e8a97 splits out "
-            "should_bypass_proxies, 85400d8d accepts it in the proxies argument and 1c38e1f5 "
+            "b8561cda first skips hosts listed in the proxies argument, a form later dropped. "
+            "8da100f6 respects the no_proxy variable, 2c914126 adds IP ranges, 6d7e8a97 splits "
+            "out the bypass check, 85400d8d accepts no_proxy in the proxies argument and 1c38e1f5 "
             "handles Windows without DNS lookups."
+        ),
+        facts=(
+            ("8da100f652793f95f7dfdad588c925dfac9e71a1",),
+            ("2c914126ba0c4865dc37c0a70f481091112a7dac",),
+            ("85400d8d6751071ef78f042d1efa72bdcf76cc0e",),
+            ("1c38e1f5f64c5da8a39a890d9205dd49297a9914",),
         ),
     ),
     Question(
@@ -266,6 +308,8 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         asked=(Asked.EVOLUTION, Asked.WHEN_CHANGED),
         targets=("requests/packages/",),
         commits=(
+            "df419fa6fa5db2c539145cc823c7106c00bb2b13",
+            "84434fddee4b1423240e66de5b5c7c0ecaf6615d",
             "7c271a466fe557f7c883f6105728f73f29cdb293",
             "1253c780113a26872d320a76489d252ff281492b",
             "3c680cc1c6ca3005ae1bee929af330d3187f24c1",
@@ -274,8 +318,19 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         ),
         held_out=False,
         reason=(
-            "urllib3 is imported in 7c271a46, chardet in 1253c780 and idna in 3c680cc1, then "
-            "8e17600e deletes the bundle and 28666e5d leaves only a compatibility module."
+            "df419fa6 creates the folder with poster, urllib3 first arrives in 84434fdd and again "
+            "on another line in 7c271a46, chardet in 1253c780 and idna in 3c680cc1, then 8e17600e "
+            "deletes the bundle and 28666e5d leaves only a compatibility module."
+        ),
+        facts=(
+            ("df419fa6fa5db2c539145cc823c7106c00bb2b13",),
+            (
+                "84434fddee4b1423240e66de5b5c7c0ecaf6615d",
+                "7c271a466fe557f7c883f6105728f73f29cdb293",
+            ),
+            ("1253c780113a26872d320a76489d252ff281492b",),
+            ("3c680cc1c6ca3005ae1bee929af330d3187f24c1",),
+            ("8e17600ef60de4faf632acb55d15cb3c178de9bb",),
         ),
     ),
     Question(
@@ -292,8 +347,15 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         ),
         held_out=False,
         reason=(
-            "Git shows the vendored packages deleted, Python 2 removed, the move to src/, the "
-            "PEP 517 build and inline types, each as one wide commit."
+            "Git shows the vendored packages deleted (86 files), Python 2 removed (19), the move "
+            "to src/ (22), the PEP 517 build (3) and inline types (20), each done in one commit."
+        ),
+        facts=(
+            ("8e17600ef60de4faf632acb55d15cb3c178de9bb",),
+            ("8bce583b9547c7b82d44c8e97f37cf9a16cbe758",),
+            ("d63e94f552ebf77ccf45d97e5863ac46500fa2c7",),
+            ("cb2c800518423e0042789ab09f8f6e719428a444",),
+            ("561e4b6889f53584c39a67f8794c53a414f68481",),
         ),
     ),
     Question(
@@ -314,8 +376,13 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         held_out=True,
         reason=(
             "e4c4c80b removes the old tests and 82cce021 starts a single test_requests.py, "
-            "18b26d20 moves it into a tests package, ca35c847 adds the test server and a94e9b53 "
-            "adds local TLS."
+            "18b26d20 moves it into a tests package, ca35c847 moves the existing test server into "
+            "it and a94e9b53 adds local TLS."
+        ),
+        facts=(
+            ("82cce0212064719b80fb26628249d6b1f2ced6b7",),
+            ("18b26d20f7d0623e4b3df9fa6538e86069df3cdb",),
+            ("ca35c847a203b264edb57a2d6d3a2700ac69dcde",),
         ),
     ),
     Question(
@@ -325,19 +392,29 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         targets=(
             "src/requests/hooks.py",
             "requests/hooks.py",
+            "requests/hooks/__init__.py",
         ),
         commits=(
             "2dc556e0825bf3a235140c5af6b473945ebf4ab8",
             "07dd324e2f78ee208e35d3faa963ebab237ff95f",
             "7647e52943ad15da6bc7e52df3dfb744aa949bf8",
-            "377078b0f5cc5944756635f6e506d208b421b1e1",
             "662c3edacc76d6a0e7b55b569c9fea38f8b0bc78",
+            "03c8e23dbbc6690220141bb685fac08ac9494177",
+            "377078b0f5cc5944756635f6e506d208b421b1e1",
         ),
         held_out=False,
         reason=(
-            "Following the rename to src/ shows multiple hooks in 2dc556e0 and 7647e529, a "
-            "short-lived package undone in 07dd324e, falsy responses allowed in 662c3eda and the "
-            "cut-down response-only defaults in 377078b0."
+            "Following the renames shows multiple hooks in 2dc556e0 and 7647e529, a short-lived "
+            "package undone in 07dd324e, falsy responses allowed in 662c3eda, every hook but "
+            "response dropped in 03c8e23d and default_hooks added in 377078b0."
+        ),
+        facts=(
+            (
+                "2dc556e0825bf3a235140c5af6b473945ebf4ab8",
+                "7647e52943ad15da6bc7e52df3dfb744aa949bf8",
+            ),
+            ("662c3edacc76d6a0e7b55b569c9fea38f8b0bc78",),
+            ("03c8e23dbbc6690220141bb685fac08ac9494177",),
         ),
     ),
     Question(
@@ -356,16 +433,15 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         ),
         held_out=False,
         reason=(
-            "The top partner is requests/sessions.py, followed by requests/models.py and "
-            "requests/utils.py, with tests in test_requests.py."
+            "sessions.py and test_requests.py tie with 20 of 82 shared commits, ahead of "
+            "models.py with 15 and utils.py with 14. Counts leave out 2a6f290b, which touches 39 "
+            "files; counting it gives 21 each of 83."
         ),
         leaders=(
             (
                 "src/requests/sessions.py",
                 "requests/sessions.py",
                 "requests/session.py",
-            ),
-            (
                 "tests/test_requests.py",
                 "test_requests.py",
             ),
@@ -378,6 +454,7 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         targets=(
             "src/requests/__version__.py",
             "requests/__version__.py",
+            "requests/__about__.py",
         ),
         commits=(
             "6e83187b8feb273ed4c6cdab5efd8d54901dfab3",
@@ -388,8 +465,9 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         ),
         held_out=True,
         reason=(
-            "HISTORY.md, earlier named HISTORY.rst, is changed with the version number in nearly "
-            "every release commit."
+            "HISTORY.md, earlier named HISTORY.rst, shares 44 of the 59 commits on the version "
+            "file, ahead of __init__.py and setup.py with 11 each. Counts leave out 2a6f290b, "
+            "which touches 39 files; counting it keeps the order."
         ),
         leaders=(
             (
@@ -418,8 +496,9 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         ),
         held_out=False,
         reason=(
-            "The top partner is requests/models.py, followed by tests/test_requests.py, "
-            "requests/utils.py, requests/sessions.py and requests/adapters.py."
+            "models.py shares 24 of 54 commits, followed by test_requests.py with 15, utils.py "
+            "with 13, sessions.py with 12 and adapters.py with 9. Counts leave out 2a6f290b, "
+            "which touches 39 files; counting it keeps the order."
         ),
         leaders=(
             (
@@ -432,18 +511,31 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         key="requests-22",
         text="What normally changes alongside the little socket server in tests/testserver/?",
         asked=(Asked.CHANGES_TOGETHER,),
-        targets=("tests/testserver/",),
+        targets=(
+            "tests/testserver/",
+            "testserver/",
+            "dummyserver/",
+        ),
         commits=(
             "4bf88661720782670e14a0904a28ee897180b429",
             "b6d6894f539f3568597901be354a54da7606062b",
             "b473440cc1038ae9e745141ea4084291c7f8ea6d",
+            "3eeea3771b274e1089317faa302730e74203b37c",
+            "11ad502b80a10d3c4fe5631509f893a7bd20c2e9",
         ),
         held_out=True,
         reason=(
-            "The top partners outside the folder are tests/test_testserver.py, "
-            "tests/test_lowlevel.py, tests/test_utils.py and tests/test_requests.py."
+            "With the old folders testserver/ and dummyserver/, test_requests.py shares 8 of 28 "
+            "commits; test_testserver.py, test_lowlevel.py, test_utils.py and requests/utils.py "
+            "tie next with 3. Counts leave out 2a6f290b, which touches 39 files; counting it "
+            "keeps the order."
         ),
-        leaders=(("tests/test_testserver.py",),),
+        leaders=(
+            (
+                "tests/test_requests.py",
+                "test_requests.py",
+            ),
+        ),
     ),
     Question(
         key="requests-23",
@@ -462,8 +554,9 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         ),
         held_out=False,
         reason=(
-            "The top partner is requests/models.py, followed by requests/sessions.py and "
-            "requests/utils.py."
+            "models.py shares 25 of 122 commits, followed by test_requests.py with 19, then "
+            "sessions.py and utils.py with 18 each. Counts leave out 2a6f290b, which touches 39 "
+            "files; counting it keeps the order."
         ),
         leaders=(
             (
@@ -485,8 +578,8 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         ),
         held_out=False,
         reason=(
-            "The top partner is Pipfile.lock, which shares 14 of the 20 non-merge commits that "
-            "touch Pipfile."
+            "The top partner is Pipfile.lock, which shares 14 of the 21 non-merge commits that "
+            "touch Pipfile, ahead of Makefile with 6."
         ),
         leaders=(("Pipfile.lock",),),
     ),
@@ -497,23 +590,17 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         targets=(
             "src/requests/sessions.py",
             "requests/sessions.py",
+            "requests/session.py",
         ),
         commits=(),
         held_out=False,
         reason=(
-            "Following the rename to src/, Kenneth Reitz has the most non-merge commits, with "
-            "Ian Cordasco second."
+            "By recency weight Nate Prewitt leads with 3.75, and the next, Joren Hammudoglu 0.71, "
+            "aldbr 0.69 and Sebastian Meyer 0.68, have one commit each and are too close to rank. "
+            "By plain count Kenneth Reitz has 97 of 347 and Ian Cordasco 48."
         ),
-        leaders=(
-            (
-                "Kenneth Reitz",
-                "☿ Kenneth Reitz",
-            ),
-            (
-                "Ian Cordasco",
-                "Ian Stapleton Cordasco",
-            ),
-        ),
+        leaders=(("Nate Prewitt",),),
+        basis=Basis.WEIGHTED,
     ),
     Question(
         key="requests-26",
@@ -526,15 +613,15 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         commits=(),
         held_out=False,
         reason=(
-            "Kenneth Reitz has the most commits both on the HTTPDigestAuth lines and on the "
-            "whole file, and Ian Cordasco is next on the digest lines."
+            "By recency weight on auth.py Nate Prewitt leads with 2.12, then Joren Hammudoglu "
+            "with 0.71, and nobody else passes 0.01. By plain count Kenneth Reitz has 30 of 123 "
+            "and most commits on the HTTPDigestAuth lines."
         ),
         leaders=(
-            (
-                "Kenneth Reitz",
-                "☿ Kenneth Reitz",
-            ),
+            ("Nate Prewitt",),
+            ("Joren Hammudoglu",),
         ),
+        basis=Basis.WEIGHTED,
     ),
     Question(
         key="requests-27",
@@ -544,8 +631,9 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         commits=(),
         held_out=True,
         reason=(
-            "Nate Prewitt has the most human commits with 36, ahead of Ian Stapleton Cordasco "
-            "with 10; dependabot[bot] has more but only bumps versions."
+            "By recency weight Nate Prewitt leads with 9.66, ahead of Ian Stapleton Cordasco with "
+            "0.92 and Thomas Grainger with 0.47; their commits number 36, 10 and 4. "
+            "dependabot[bot] is left out as a bot."
         ),
         leaders=(
             ("Nate Prewitt",),
@@ -554,6 +642,7 @@ QUESTIONS: Final[tuple[Question, ...]] = (
                 "Ian Stapleton Cordasco",
             ),
         ),
+        basis=Basis.WEIGHTED,
     ),
     Question(
         key="requests-28",
@@ -563,8 +652,8 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         commits=(),
         held_out=False,
         reason=(
-            "Kenneth Reitz has 2209 of the 4885 non-merge commits, far ahead of Cory Benfield "
-            "and Nate Prewitt."
+            "Kenneth Reitz has 2214 of the 4885 non-merge commits, 5 of them under his second "
+            "spelling, far ahead of Cory Benfield with 329 and Nate Prewitt with 234."
         ),
         leaders=(
             (
@@ -573,6 +662,7 @@ QUESTIONS: Final[tuple[Question, ...]] = (
             ),
             ("Cory Benfield",),
         ),
+        basis=Basis.ALL_TIME,
     ),
     Question(
         key="requests-29",
@@ -582,8 +672,8 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         commits=(),
         held_out=False,
         reason=(
-            "Kenneth Reitz has 93 non-merge commits under docs/user/ and Cory Benfield is second "
-            "with 41."
+            "Kenneth Reitz has 94 of the 423 non-merge commits under docs/user/ and Cory Benfield "
+            "is second with 41."
         ),
         leaders=(
             (
@@ -592,6 +682,7 @@ QUESTIONS: Final[tuple[Question, ...]] = (
             ),
             ("Cory Benfield",),
         ),
+        basis=Basis.ALL_TIME,
     ),
     Question(
         key="requests-30",
@@ -604,8 +695,9 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         commits=(),
         held_out=True,
         reason=(
-            "Kenneth Reitz with 28 and Cory Benfield with 27 non-merge commits are almost level "
-            "across the rename, followed by Nate Prewitt and Ian Cordasco."
+            "Kenneth Reitz with 28 and Cory Benfield with 27 of 170 non-merge commits are almost "
+            "level across the rename, followed by Ian Cordasco with 18 over both spellings and "
+            "Nate Prewitt with 17."
         ),
         leaders=(
             (
@@ -614,5 +706,6 @@ QUESTIONS: Final[tuple[Question, ...]] = (
             ),
             ("Cory Benfield",),
         ),
+        basis=Basis.ALL_TIME,
     ),
 )
