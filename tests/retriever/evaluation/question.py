@@ -21,3 +21,4 @@ class Question:
     commits: tuple[str, ...]
     held_out: bool
     reason: str
+    leaders: tuple[tuple[str, ...], ...] = ()

@@ -1,0 +1,993 @@
+{
+ "repository": "gson",
+ "pin": "e44a74aa314719656369f5f6773fe0d358f8a8cd",
+ "tuning": {
+  "questions": 20,
+  "outcomes": {
+   "retrieved": 20
+  },
+  "intents_exact": 10,
+  "intents_covered": 12,
+  "targets_judged": 16,
+  "targets_first": 11,
+  "targets_found": 11,
+  "leaders_judged": 8,
+  "leaders_first": 2,
+  "leaders_expected": 13,
+  "leaders_listed": 4,
+  "recall_questions": 16,
+  "recall_before": 0.512,
+  "recall_after": 0.512,
+  "commits_expected": 45,
+  "commits_before": 22,
+  "commits_after": 22,
+  "commits_below": 13,
+  "commits_only_leads": 0,
+  "commits_absent": 10,
+  "read_mean": 15.7,
+  "read_most": 88,
+  "stops": {
+   "candidates_ran_out": 2,
+   "requirements_met": 18
+  },
+  "seconds_mean": 1.159,
+  "seconds_most": 4.879,
+  "failures": {
+   "interpretation": 12,
+   "none": 4,
+   "ranking": 1,
+   "retrieval": 3
+  }
+ },
+ "tuning_by_intent": {
+  "why_exists": {
+   "questions": 4,
+   "outcomes": {
+    "retrieved": 4
+   },
+   "intents_exact": 1,
+   "intents_covered": 2,
+   "targets_judged": 3,
+   "targets_first": 1,
+   "targets_found": 1,
+   "leaders_judged": 0,
+   "leaders_first": 0,
+   "leaders_expected": 0,
+   "leaders_listed": 0,
+   "recall_questions": 4,
+   "recall_before": 0.5,
+   "recall_after": 0.5,
+   "commits_expected": 4,
+   "commits_before": 2,
+   "commits_after": 2,
+   "commits_below": 0,
+   "commits_only_leads": 0,
+   "commits_absent": 2,
+   "read_mean": 11.0,
+   "read_most": 20,
+   "stops": {
+    "candidates_ran_out": 1,
+    "requirements_met": 3
+   },
+   "seconds_mean": 1.2,
+   "seconds_most": 2.329,
+   "failures": {
+    "interpretation": 3,
+    "none": 1
+   }
+  },
+  "when_changed": {
+   "questions": 4,
+   "outcomes": {
+    "retrieved": 4
+   },
+   "intents_exact": 2,
+   "intents_covered": 3,
+   "targets_judged": 2,
+   "targets_first": 1,
+   "targets_found": 1,
+   "leaders_judged": 0,
+   "leaders_first": 0,
+   "leaders_expected": 0,
+   "leaders_listed": 0,
+   "recall_questions": 4,
+   "recall_before": 0.5,
+   "recall_after": 0.5,
+   "commits_expected": 6,
+   "commits_before": 3,
+   "commits_after": 3,
+   "commits_below": 2,
+   "commits_only_leads": 0,
+   "commits_absent": 1,
+   "read_mean": 15.0,
+   "read_most": 20,
+   "stops": {
+    "requirements_met": 4
+   },
+   "seconds_mean": 1.563,
+   "seconds_most": 2.663,
+   "failures": {
+    "interpretation": 2,
+    "none": 1,
+    "retrieval": 1
+   }
+  },
+  "evolution": {
+   "questions": 4,
+   "outcomes": {
+    "retrieved": 4
+   },
+   "intents_exact": 3,
+   "intents_covered": 3,
+   "targets_judged": 3,
+   "targets_first": 2,
+   "targets_found": 2,
+   "leaders_judged": 0,
+   "leaders_first": 0,
+   "leaders_expected": 0,
+   "leaders_listed": 0,
+   "recall_questions": 4,
+   "recall_before": 0.463,
+   "recall_after": 0.463,
+   "commits_expected": 16,
+   "commits_before": 6,
+   "commits_after": 6,
+   "commits_below": 3,
+   "commits_only_leads": 0,
+   "commits_absent": 7,
+   "read_mean": 15.5,
+   "read_most": 20,
+   "stops": {
+    "requirements_met": 4
+   },
+   "seconds_mean": 1.092,
+   "seconds_most": 1.465,
+   "failures": {
+    "interpretation": 2,
+    "retrieval": 2
+   }
+  },
+  "changes_together": {
+   "questions": 4,
+   "outcomes": {
+    "retrieved": 4
+   },
+   "intents_exact": 0,
+   "intents_covered": 0,
+   "targets_judged": 4,
+   "targets_first": 4,
+   "targets_found": 4,
+   "leaders_judged": 4,
+   "leaders_first": 0,
+   "leaders_expected": 7,
+   "leaders_listed": 0,
+   "recall_questions": 4,
+   "recall_before": 0.588,
+   "recall_after": 0.588,
+   "commits_expected": 19,
+   "commits_before": 11,
+   "commits_after": 11,
+   "commits_below": 8,
+   "commits_only_leads": 0,
+   "commits_absent": 0,
+   "read_mean": 37.0,
+   "read_most": 88,
+   "stops": {
+    "candidates_ran_out": 1,
+    "requirements_met": 3
+   },
+   "seconds_mean": 1.825,
+   "seconds_most": 4.879,
+   "failures": {
+    "interpretation": 4
+   }
+  },
+  "ownership": {
+   "questions": 4,
+   "outcomes": {
+    "retrieved": 4
+   },
+   "intents_exact": 4,
+   "intents_covered": 4,
+   "targets_judged": 4,
+   "targets_first": 3,
+   "targets_found": 3,
+   "leaders_judged": 4,
+   "leaders_first": 2,
+   "leaders_expected": 6,
+   "leaders_listed": 4,
+   "recall_questions": 0,
+   "recall_before": null,
+   "recall_after": null,
+   "commits_expected": 0,
+   "commits_before": 0,
+   "commits_after": 0,
+   "commits_below": 0,
+   "commits_only_leads": 0,
+   "commits_absent": 0,
+   "read_mean": 0.0,
+   "read_most": 0,
+   "stops": {
+    "requirements_met": 4
+   },
+   "seconds_mean": 0.115,
+   "seconds_most": 0.187,
+   "failures": {
+    "interpretation": 1,
+    "none": 2,
+    "ranking": 1
+   }
+  }
+ },
+ "held_out": {
+  "questions": 10,
+  "outcomes": {
+   "retrieved": 10
+  },
+  "intents_exact": 4,
+  "intents_covered": 4,
+  "targets_judged": 6,
+  "targets_first": 5,
+  "targets_found": 5,
+  "leaders_judged": 4,
+  "leaders_first": 0,
+  "leaders_expected": 6,
+  "leaders_listed": 1,
+  "recall_questions": 8,
+  "recall_before": 0.75,
+  "recall_after": 0.75,
+  "commits_expected": 23,
+  "commits_before": 19,
+  "commits_after": 19,
+  "commits_below": 2,
+  "commits_only_leads": 0,
+  "commits_absent": 2,
+  "read_mean": 19.8,
+  "read_most": 52,
+  "stops": {
+   "candidates_ran_out": 2,
+   "requirements_met": 7,
+   "time_limit": 1
+  },
+  "seconds_mean": 1.979,
+  "seconds_most": 10.918,
+  "failures": {
+   "interpretation": 7,
+   "none": 1,
+   "retrieval": 2
+  }
+ },
+ "questions": [
+  {
+   "key": "gson-01",
+   "asked": [
+    "why_exists"
+   ],
+   "planned": [
+    "when_changed"
+   ],
+   "outcome": "retrieved",
+   "intents_exact": false,
+   "intents_covered": false,
+   "places": [
+    "gson/src/main/java/com/google/gson/ReflectionAccessFilter.java",
+    "gson/src/test/java/com/google/gson/functional/ReflectionAccessFilterTest.java",
+    "gson/src/main/java/com/google/gson/GsonBuilder.java",
+    "gson/src/main/java/com/google/gson/internal/bind/ReflectiveTypeAdapterFactory.java"
+   ],
+   "target_first": true,
+   "target_found": true,
+   "leaders": 0,
+   "leaders_listed": 0,
+   "leader_first": null,
+   "leading": [],
+   "before": [
+    6
+   ],
+   "after": [
+    6
+   ],
+   "only_leads": 0,
+   "stop": "requirements_met",
+   "read": 20,
+   "seconds": 1.51,
+   "failure": "interpretation"
+  },
+  {
+   "key": "gson-03",
+   "asked": [
+    "why_exists"
+   ],
+   "planned": [
+    "ownership"
+   ],
+   "outcome": "retrieved",
+   "intents_exact": false,
+   "intents_covered": false,
+   "places": [
+    "Troubleshooting.md",
+    "examples/android-proguard-example/README.md"
+   ],
+   "target_first": false,
+   "target_found": false,
+   "leaders": 0,
+   "leaders_listed": 0,
+   "leader_first": null,
+   "leading": [
+    "Marcono1234",
+    "Chris Craik",
+    "Zongle Wang",
+    "Maicol",
+    "Éamonn McManus"
+   ],
+   "before": [
+    null
+   ],
+   "after": [
+    null
+   ],
+   "only_leads": 0,
+   "stop": "requirements_met",
+   "read": 0,
+   "seconds": 0.076,
+   "failure": "interpretation"
+  },
+  {
+   "key": "gson-05",
+   "asked": [
+    "why_exists"
+   ],
+   "planned": [
+    "why_exists"
+   ],
+   "outcome": "retrieved",
+   "intents_exact": true,
+   "intents_covered": true,
+   "places": [],
+   "target_first": null,
+   "target_found": null,
+   "leaders": 0,
+   "leaders_listed": 0,
+   "leader_first": null,
+   "leading": [],
+   "before": [
+    9
+   ],
+   "after": [
+    9
+   ],
+   "only_leads": 0,
+   "stop": "requirements_met",
+   "read": 20,
+   "seconds": 0.883,
+   "failure": null
+  },
+  {
+   "key": "gson-06",
+   "asked": [
+    "why_exists"
+   ],
+   "planned": [
+    "ownership",
+    "why_exists"
+   ],
+   "outcome": "retrieved",
+   "intents_exact": false,
+   "intents_covered": true,
+   "places": [
+    "gson/docs/javadocs/com/google/gson/GsonBuilder.html"
+   ],
+   "target_first": false,
+   "target_found": false,
+   "leaders": 0,
+   "leaders_listed": 0,
+   "leader_first": null,
+   "leading": [],
+   "before": [
+    null
+   ],
+   "after": [
+    null
+   ],
+   "only_leads": 0,
+   "stop": "candidates_ran_out",
+   "read": 4,
+   "seconds": 2.329,
+   "failure": "interpretation"
+  },
+  {
+   "key": "gson-07",
+   "asked": [
+    "when_changed"
+   ],
+   "planned": [
+    "when_changed"
+   ],
+   "outcome": "retrieved",
+   "intents_exact": true,
+   "intents_covered": true,
+   "places": [
+    "codegen/src/main/java/com/google/gson/codegen/GeneratedTypeAdapterProcessor.java",
+    "codegen/src/main/java/com/google/gson/codegen/CodeGen.java",
+    "codegen/src/test/java/com/google/gson/codegen/functional/CodeGenFunctionalTest.java"
+   ],
+   "target_first": true,
+   "target_found": true,
+   "leaders": 0,
+   "leaders_listed": 0,
+   "leader_first": null,
+   "leading": [],
+   "before": [
+    4
+   ],
+   "after": [
+    4
+   ],
+   "only_leads": 0,
+   "stop": "requirements_met",
+   "read": 0,
+   "seconds": 0.286,
+   "failure": null
+  },
+  {
+   "key": "gson-09",
+   "asked": [
+    "when_changed"
+   ],
+   "planned": [
+    "why_exists"
+   ],
+   "outcome": "retrieved",
+   "intents_exact": false,
+   "intents_covered": false,
+   "places": [],
+   "target_first": null,
+   "target_found": null,
+   "leaders": 0,
+   "leaders_listed": 0,
+   "leader_first": null,
+   "leading": [],
+   "before": [
+    6,
+    60
+   ],
+   "after": [
+    6,
+    60
+   ],
+   "only_leads": 0,
+   "stop": "requirements_met",
+   "read": 20,
+   "seconds": 0.943,
+   "failure": "interpretation"
+  },
+  {
+   "key": "gson-10",
+   "asked": [
+    "when_changed"
+   ],
+   "planned": [
+    "ownership",
+    "when_changed"
+   ],
+   "outcome": "retrieved",
+   "intents_exact": false,
+   "intents_covered": true,
+   "places": [
+    "gson/src/main/java/com/google/gson/Gson.java",
+    "pom.xml",
+    "gson/src/main/java/com/google/gson/GsonBuilder.java"
+   ],
+   "target_first": false,
+   "target_found": false,
+   "leaders": 0,
+   "leaders_listed": 0,
+   "leader_first": null,
+   "leading": [
+    "Marcono1234",
+    "木葉 Scarlet",
+    "Éamonn McManus",
+    "Kurt Alfred Kluever",
+    "Harsh"
+   ],
+   "before": [
+    275
+   ],
+   "after": [
+    275
+   ],
+   "only_leads": 0,
+   "stop": "requirements_met",
+   "read": 20,
+   "seconds": 2.663,
+   "failure": "interpretation"
+  },
+  {
+   "key": "gson-12",
+   "asked": [
+    "when_changed"
+   ],
+   "planned": [
+    "when_changed"
+   ],
+   "outcome": "retrieved",
+   "intents_exact": true,
+   "intents_covered": true,
+   "places": [
+    "gson/src/main/java/com/google/gson/JsonParser.java",
+    "gson/src/main/java/com/google/gson/Gson.java",
+    "pom.xml"
+   ],
+   "target_first": null,
+   "target_found": null,
+   "leaders": 0,
+   "leaders_listed": 0,
+   "leader_first": null,
+   "leading": [],
+   "before": [
+    3,
+    null
+   ],
+   "after": [
+    3,
+    null
+   ],
+   "only_leads": 0,
+   "stop": "requirements_met",
+   "read": 20,
+   "seconds": 2.359,
+   "failure": "retrieval"
+  },
+  {
+   "key": "gson-14",
+   "asked": [
+    "evolution"
+   ],
+   "planned": [
+    "evolution"
+   ],
+   "outcome": "retrieved",
+   "intents_exact": true,
+   "intents_covered": true,
+   "places": [
+    "gson/src/main/java/com/google/gson/GsonBuilder.java",
+    "gson/src/main/java/com/google/gson/internal/bind/ReflectiveTypeAdapterFactory.java",
+    "gson/src/main/java/com/google/gson/Gson.java"
+   ],
+   "target_first": true,
+   "target_found": true,
+   "leaders": 0,
+   "leaders_listed": 0,
+   "leader_first": null,
+   "leading": [],
+   "before": [
+    10,
+    8,
+    null,
+    null,
+    null
+   ],
+   "after": [
+    10,
+    8,
+    null,
+    null,
+    null
+   ],
+   "only_leads": 0,
+   "stop": "requirements_met",
+   "read": 20,
+   "seconds": 1.31,
+   "failure": "retrieval"
+  },
+  {
+   "key": "gson-15",
+   "asked": [
+    "evolution"
+   ],
+   "planned": [
+    "evolution"
+   ],
+   "outcome": "retrieved",
+   "intents_exact": true,
+   "intents_covered": true,
+   "places": [
+    "gson/src/test/java/com/google/gson/functional/DefaultTypeAdaptersTest.java",
+    "gson/src/main/java/com/google/gson/GsonBuilder.java",
+    "gson/src/test/java/com/google/gson/internal/bind/DefaultDateTypeAdapterTest.java"
+   ],
+   "target_first": false,
+   "target_found": false,
+   "leaders": 0,
+   "leaders_listed": 0,
+   "leader_first": null,
+   "leading": [],
+   "before": [
+    15,
+    43,
+    null,
+    47,
+    40
+   ],
+   "after": [
+    15,
+    43,
+    null,
+    47,
+    40
+   ],
+   "only_leads": 0,
+   "stop": "requirements_met",
+   "read": 20,
+   "seconds": 1.465,
+   "failure": "interpretation"
+  },
+  {
+   "key": "gson-17",
+   "asked": [
+    "evolution"
+   ],
+   "planned": [
+    "evolution"
+   ],
+   "outcome": "retrieved",
+   "intents_exact": true,
+   "intents_covered": true,
+   "places": [
+    "test-shrinker/src/main/java/com/example/Main.java"
+   ],
+   "target_first": true,
+   "target_found": true,
+   "leaders": 0,
+   "leaders_listed": 0,
+   "leader_first": null,
+   "leading": [],
+   "before": [
+    1,
+    null,
+    null,
+    null
+   ],
+   "after": [
+    1,
+    null,
+    null,
+    null
+   ],
+   "only_leads": 0,
+   "stop": "requirements_met",
+   "read": 2,
+   "seconds": 0.691,
+   "failure": "retrieval"
+  },
+  {
+   "key": "gson-18",
+   "asked": [
+    "evolution"
+   ],
+   "planned": [
+    "why_exists"
+   ],
+   "outcome": "retrieved",
+   "intents_exact": false,
+   "intents_covered": false,
+   "places": [],
+   "target_first": null,
+   "target_found": null,
+   "leaders": 0,
+   "leaders_listed": 0,
+   "leader_first": null,
+   "leading": [],
+   "before": [
+    1,
+    13
+   ],
+   "after": [
+    1,
+    13
+   ],
+   "only_leads": 0,
+   "stop": "requirements_met",
+   "read": 20,
+   "seconds": 0.903,
+   "failure": "interpretation"
+  },
+  {
+   "key": "gson-19",
+   "asked": [
+    "changes_together"
+   ],
+   "planned": [
+    "why_exists"
+   ],
+   "outcome": "retrieved",
+   "intents_exact": false,
+   "intents_covered": false,
+   "places": [
+    "gson/src/main/java/com/google/gson/GsonBuilder.java"
+   ],
+   "target_first": true,
+   "target_found": true,
+   "leaders": 1,
+   "leaders_listed": 0,
+   "leader_first": false,
+   "leading": [],
+   "before": [
+    37,
+    22,
+    101,
+    30,
+    13
+   ],
+   "after": [
+    37,
+    22,
+    101,
+    30,
+    12
+   ],
+   "only_leads": 0,
+   "stop": "requirements_met",
+   "read": 20,
+   "seconds": 0.831,
+   "failure": "interpretation"
+  },
+  {
+   "key": "gson-21",
+   "asked": [
+    "changes_together"
+   ],
+   "planned": [
+    "why_exists"
+   ],
+   "outcome": "retrieved",
+   "intents_exact": false,
+   "intents_covered": false,
+   "places": [
+    "gson/src/main/java/com/google/gson/internal/bind/JsonTreeWriter.java"
+   ],
+   "target_first": true,
+   "target_found": true,
+   "leaders": 2,
+   "leaders_listed": 0,
+   "leader_first": false,
+   "leading": [],
+   "before": [
+    1,
+    15,
+    22,
+    10
+   ],
+   "after": [
+    1,
+    12,
+    22,
+    14
+   ],
+   "only_leads": 0,
+   "stop": "requirements_met",
+   "read": 20,
+   "seconds": 0.84,
+   "failure": "interpretation"
+  },
+  {
+   "key": "gson-22",
+   "asked": [
+    "changes_together"
+   ],
+   "planned": [
+    "why_exists"
+   ],
+   "outcome": "retrieved",
+   "intents_exact": false,
+   "intents_covered": false,
+   "places": [
+    "gson/src/main/java/com/google/gson/annotations/JsonAdapter.java",
+    "gson/docs/javadocs/com/google/gson/annotations/JsonAdapter.html",
+    "gson/docs/javadocs/com/google/gson/annotations/class-use/JsonAdapter.html"
+   ],
+   "target_first": true,
+   "target_found": true,
+   "leaders": 1,
+   "leaders_listed": 0,
+   "leader_first": false,
+   "leading": [],
+   "before": [
+    1,
+    14,
+    18,
+    13,
+    2
+   ],
+   "after": [
+    1,
+    12,
+    15,
+    11,
+    2
+   ],
+   "only_leads": 0,
+   "stop": "candidates_ran_out",
+   "read": 88,
+   "seconds": 4.879,
+   "failure": "interpretation"
+  },
+  {
+   "key": "gson-24",
+   "asked": [
+    "changes_together"
+   ],
+   "planned": [
+    "why_exists"
+   ],
+   "outcome": "retrieved",
+   "intents_exact": false,
+   "intents_covered": false,
+   "places": [
+    "gson/src/main/java/com/google/gson/JsonArray.java"
+   ],
+   "target_first": true,
+   "target_found": true,
+   "leaders": 3,
+   "leaders_listed": 0,
+   "leader_first": false,
+   "leading": [],
+   "before": [
+    2,
+    38,
+    7,
+    22,
+    28
+   ],
+   "after": [
+    2,
+    38,
+    6,
+    22,
+    28
+   ],
+   "only_leads": 0,
+   "stop": "requirements_met",
+   "read": 20,
+   "seconds": 0.75,
+   "failure": "interpretation"
+  },
+  {
+   "key": "gson-25",
+   "asked": [
+    "ownership"
+   ],
+   "planned": [
+    "ownership"
+   ],
+   "outcome": "retrieved",
+   "intents_exact": true,
+   "intents_covered": true,
+   "places": [
+    "gson/src/main/java/com/google/gson/stream/JsonReader.java"
+   ],
+   "target_first": true,
+   "target_found": true,
+   "leaders": 2,
+   "leaders_listed": 1,
+   "leader_first": false,
+   "leading": [
+    "Éamonn McManus",
+    "Marcono1234",
+    "Kurt Alfred Kluever",
+    "RKS",
+    "Tanvir Alam"
+   ],
+   "before": [],
+   "after": [],
+   "only_leads": 0,
+   "stop": "requirements_met",
+   "read": 0,
+   "seconds": 0.084,
+   "failure": "ranking"
+  },
+  {
+   "key": "gson-27",
+   "asked": [
+    "ownership"
+   ],
+   "planned": [
+    "ownership"
+   ],
+   "outcome": "retrieved",
+   "intents_exact": true,
+   "intents_covered": true,
+   "places": [
+    ".github/workflows/codeql-analysis.yml",
+    ".github/workflows/check-api-compatibility.yml",
+    ".github/workflows/build.yml"
+   ],
+   "target_first": true,
+   "target_found": true,
+   "leaders": 2,
+   "leaders_listed": 1,
+   "leader_first": true,
+   "leading": [
+    "Marcono1234",
+    "Chris Povirk"
+   ],
+   "before": [],
+   "after": [],
+   "only_leads": 0,
+   "stop": "requirements_met",
+   "read": 0,
+   "seconds": 0.124,
+   "failure": null
+  },
+  {
+   "key": "gson-28",
+   "asked": [
+    "ownership"
+   ],
+   "planned": [
+    "ownership"
+   ],
+   "outcome": "retrieved",
+   "intents_exact": true,
+   "intents_covered": true,
+   "places": [
+    "Troubleshooting.md"
+   ],
+   "target_first": true,
+   "target_found": true,
+   "leaders": 1,
+   "leaders_listed": 1,
+   "leader_first": true,
+   "leading": [
+    "Marcono1234",
+    "Chris Craik",
+    "Zongle Wang",
+    "Maicol",
+    "Éamonn McManus"
+   ],
+   "before": [],
+   "after": [],
+   "only_leads": 0,
+   "stop": "requirements_met",
+   "read": 0,
+   "seconds": 0.066,
+   "failure": null
+  },
+  {
+   "key": "gson-30",
+   "asked": [
+    "ownership"
+   ],
+   "planned": [
+    "ownership"
+   ],
+   "outcome": "retrieved",
+   "intents_exact": true,
+   "intents_covered": true,
+   "places": [
+    "pom.xml",
+    "gson/src/main/java/com/google/gson/Gson.java",
+    "gson/src/main/java/com/google/gson/stream/JsonReader.java"
+   ],
+   "target_first": false,
+   "target_found": false,
+   "leaders": 1,
+   "leaders_listed": 1,
+   "leader_first": false,
+   "leading": [
+    "Éamonn McManus",
+    "Marcono1234",
+    "alonsopf89",
+    "Maicol",
+    "Inderjeet Singh"
+   ],
+   "before": [],
+   "after": [],
+   "only_leads": 0,
+   "stop": "requirements_met",
+   "read": 0,
+   "seconds": 0.187,
+   "failure": "interpretation"
+  }
+ ]
+}

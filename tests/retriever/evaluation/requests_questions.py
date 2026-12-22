@@ -359,6 +359,17 @@ QUESTIONS: Final[tuple[Question, ...]] = (
             "The top partner is requests/sessions.py, followed by requests/models.py and "
             "requests/utils.py, with tests in test_requests.py."
         ),
+        leaders=(
+            (
+                "src/requests/sessions.py",
+                "requests/sessions.py",
+                "requests/session.py",
+            ),
+            (
+                "tests/test_requests.py",
+                "test_requests.py",
+            ),
+        ),
     ),
     Question(
         key="requests-20",
@@ -379,6 +390,12 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         reason=(
             "HISTORY.md, earlier named HISTORY.rst, is changed with the version number in nearly "
             "every release commit."
+        ),
+        leaders=(
+            (
+                "HISTORY.md",
+                "HISTORY.rst",
+            ),
         ),
     ),
     Question(
@@ -404,6 +421,12 @@ QUESTIONS: Final[tuple[Question, ...]] = (
             "The top partner is requests/models.py, followed by tests/test_requests.py, "
             "requests/utils.py, requests/sessions.py and requests/adapters.py."
         ),
+        leaders=(
+            (
+                "src/requests/models.py",
+                "requests/models.py",
+            ),
+        ),
     ),
     Question(
         key="requests-22",
@@ -420,6 +443,7 @@ QUESTIONS: Final[tuple[Question, ...]] = (
             "The top partners outside the folder are tests/test_testserver.py, "
             "tests/test_lowlevel.py, tests/test_utils.py and tests/test_requests.py."
         ),
+        leaders=(("tests/test_testserver.py",),),
     ),
     Question(
         key="requests-23",
@@ -441,6 +465,12 @@ QUESTIONS: Final[tuple[Question, ...]] = (
             "The top partner is requests/models.py, followed by requests/sessions.py and "
             "requests/utils.py."
         ),
+        leaders=(
+            (
+                "src/requests/models.py",
+                "requests/models.py",
+            ),
+        ),
     ),
     Question(
         key="requests-24",
@@ -458,6 +488,7 @@ QUESTIONS: Final[tuple[Question, ...]] = (
             "The top partner is Pipfile.lock, which shares 14 of the 20 non-merge commits that "
             "touch Pipfile."
         ),
+        leaders=(("Pipfile.lock",),),
     ),
     Question(
         key="requests-25",
@@ -472,6 +503,16 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         reason=(
             "Following the rename to src/, Kenneth Reitz has the most non-merge commits, with "
             "Ian Cordasco second."
+        ),
+        leaders=(
+            (
+                "Kenneth Reitz",
+                "☿ Kenneth Reitz",
+            ),
+            (
+                "Ian Cordasco",
+                "Ian Stapleton Cordasco",
+            ),
         ),
     ),
     Question(
@@ -488,6 +529,12 @@ QUESTIONS: Final[tuple[Question, ...]] = (
             "Kenneth Reitz has the most commits both on the HTTPDigestAuth lines and on the "
             "whole file, and Ian Cordasco is next on the digest lines."
         ),
+        leaders=(
+            (
+                "Kenneth Reitz",
+                "☿ Kenneth Reitz",
+            ),
+        ),
     ),
     Question(
         key="requests-27",
@@ -499,6 +546,13 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         reason=(
             "Nate Prewitt has the most human commits with 36, ahead of Ian Stapleton Cordasco "
             "with 10; dependabot[bot] has more but only bumps versions."
+        ),
+        leaders=(
+            ("Nate Prewitt",),
+            (
+                "Ian Cordasco",
+                "Ian Stapleton Cordasco",
+            ),
         ),
     ),
     Question(
@@ -512,6 +566,13 @@ QUESTIONS: Final[tuple[Question, ...]] = (
             "Kenneth Reitz has 2209 of the 4885 non-merge commits, far ahead of Cory Benfield "
             "and Nate Prewitt."
         ),
+        leaders=(
+            (
+                "Kenneth Reitz",
+                "☿ Kenneth Reitz",
+            ),
+            ("Cory Benfield",),
+        ),
     ),
     Question(
         key="requests-29",
@@ -523,6 +584,13 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         reason=(
             "Kenneth Reitz has 93 non-merge commits under docs/user/ and Cory Benfield is second "
             "with 41."
+        ),
+        leaders=(
+            (
+                "Kenneth Reitz",
+                "☿ Kenneth Reitz",
+            ),
+            ("Cory Benfield",),
         ),
     ),
     Question(
@@ -538,6 +606,13 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         reason=(
             "Kenneth Reitz with 28 and Cory Benfield with 27 non-merge commits are almost level "
             "across the rename, followed by Nate Prewitt and Ian Cordasco."
+        ),
+        leaders=(
+            (
+                "Kenneth Reitz",
+                "☿ Kenneth Reitz",
+            ),
+            ("Cory Benfield",),
         ),
     ),
 )

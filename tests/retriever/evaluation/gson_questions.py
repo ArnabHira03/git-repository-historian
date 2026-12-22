@@ -328,6 +328,7 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         ),
         held_out=False,
         reason="Gson.java is by far the top partner, with about 49 shared commits out of 134.",
+        leaders=(("gson/src/main/java/com/google/gson/Gson.java",),),
     ),
     Question(
         key="gson-20",
@@ -346,6 +347,7 @@ QUESTIONS: Final[tuple[Question, ...]] = (
             "Gson.java is the top partner with about 41 shared commits, followed far behind by "
             "DefaultTypeAdaptersTest.java and the old DefaultTypeAdapters.java."
         ),
+        leaders=(("gson/src/main/java/com/google/gson/Gson.java",),),
     ),
     Question(
         key="gson-21",
@@ -362,6 +364,13 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         reason=(
             "JsonTreeWriterTest.java is the top partner with 12 of 16 commits, followed by "
             "JsonWriter.java with 6."
+        ),
+        leaders=(
+            (
+                "gson/src/test/java/com/google/gson/internal/bind/JsonTreeWriterTest.java",
+                "gson/src/test/java/com/google/gson/internal/bind/JsonElementWriterTest.java",
+            ),
+            ("gson/src/main/java/com/google/gson/stream/JsonWriter.java",),
         ),
     ),
     Question(
@@ -387,6 +396,9 @@ QUESTIONS: Final[tuple[Question, ...]] = (
             "then with JsonAdapterAnnotationOnClassesTest.java, "
             "JsonAdapterAnnotationOnFieldsTest.java and ReflectiveTypeAdapterFactory.java."
         ),
+        leaders=(
+            ("gson/src/main/java/com/google/gson/internal/bind/ReflectiveTypeAdapterFactory.java",),
+        ),
     ),
     Question(
         key="gson-23",
@@ -403,6 +415,16 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         reason=(
             "GsonTypes.java, named $Gson$Types.java until 2025, is the top partner with about "
             "12 shared commits, followed by TypeTokenTest.java with 9."
+        ),
+        leaders=(
+            (
+                "gson/src/main/java/com/google/gson/internal/GsonTypes.java",
+                "gson/src/main/java/com/google/gson/internal/$Gson$Types.java",
+                "gson/src/main/java/com/google/gson/internal/$Types.java",
+                "gson/src/main/java/com/google/gson/internal/Types.java",
+                "gson/src/main/java/com/google/gson/Types.java",
+                "gson/src/main/java/com/google/gson/reflect/Types.java",
+            ),
         ),
     ),
     Question(
@@ -422,6 +444,11 @@ QUESTIONS: Final[tuple[Question, ...]] = (
             "JsonObject.java with about 23 and JsonPrimitive.java with about 20 shared commits "
             "lead, followed by JsonElement.java."
         ),
+        leaders=(
+            ("gson/src/main/java/com/google/gson/JsonObject.java",),
+            ("gson/src/main/java/com/google/gson/JsonPrimitive.java",),
+            ("gson/src/main/java/com/google/gson/JsonElement.java",),
+        ),
     ),
     Question(
         key="gson-25",
@@ -433,6 +460,13 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         reason=(
             "Jesse Wilson leads the followed log with 41 non-merge commits, ahead of "
             "Marcono1234 with 27."
+        ),
+        leaders=(
+            (
+                "Jesse Wilson",
+                "jwilson",
+            ),
+            ("Marcono1234",),
         ),
     ),
     Question(
@@ -446,6 +480,16 @@ QUESTIONS: Final[tuple[Question, ...]] = (
             "Inderjeet Singh leads the non-merge shortlog with 609 commits, plus 67 as "
             "inder123, ahead of Jesse Wilson with 278."
         ),
+        leaders=(
+            (
+                "Inderjeet Singh",
+                "inder123",
+            ),
+            (
+                "Jesse Wilson",
+                "jwilson",
+            ),
+        ),
     ),
     Question(
         key="gson-27",
@@ -457,6 +501,10 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         reason=(
             "Marcono1234 has 34 non-merge commits here, the most of any person, while "
             "dependabot[bot] has 37 automated ones."
+        ),
+        leaders=(
+            ("Marcono1234",),
+            ("Éamonn McManus",),
         ),
     ),
     Question(
@@ -470,6 +518,7 @@ QUESTIONS: Final[tuple[Question, ...]] = (
             "Marcono1234 has 14 of the non-merge commits to the file and nobody else has more "
             "than 2."
         ),
+        leaders=(("Marcono1234",),),
     ),
     Question(
         key="gson-29",
@@ -481,6 +530,13 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         reason=(
             "Marcono1234 leads the JsonWriter.java log with 19 non-merge commits, ahead of "
             "Jesse Wilson with 12."
+        ),
+        leaders=(
+            ("Marcono1234",),
+            (
+                "Jesse Wilson",
+                "jwilson",
+            ),
         ),
     ),
     Question(
@@ -497,6 +553,12 @@ QUESTIONS: Final[tuple[Question, ...]] = (
         reason=(
             "Inderjeet Singh wrote all 72 non-merge commits under these folders, which were "
             "deleted in November 2010."
+        ),
+        leaders=(
+            (
+                "Inderjeet Singh",
+                "inder123",
+            ),
         ),
     ),
 )
