@@ -1,12 +1,10 @@
 from __future__ import annotations
 
-from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 from typing import Final
 
-from git_repository_historian.models import ChangeKind
 from git_repository_historian.retriever.models import (
     Candidate,
     Intent,
@@ -19,11 +17,11 @@ from git_repository_historian.retriever.models import (
     Target,
     TargetKind,
 )
+from git_repository_historian.retriever.paths import FileNames, stem, touching_commits
 from git_repository_historian.retriever.settings import RetrieverSettings
-from git_repository_historian.retriever.terms import variants
+from git_repository_historian.retriever.terms import tiers
 from git_repository_historian.store.aggregates import ReadView
 from git_repository_historian.store.models import (
-    LineageRow,
     PathKey,
     Search,
     Selection,
@@ -73,7 +71,7 @@ def resolve(view: ReadView, plan: QuestionPlan, settings: RetrieverSettings) -> 
                 unmatched.append(name)
             candidates.extend(found)
         for phrase in plan.phrases:
-            found = _topic(view, phrase, [item.search for item in variants(phrase)])
+            found = _topic(view, phrase, tiers(phrase, words=False, any_word=False))
             if not found:
                 unmatched.append(phrase)
             candidates.extend(found)
@@ -107,7 +105,7 @@ def resolve(view: ReadView, plan: QuestionPlan, settings: RetrieverSettings) -> 
 
 
 class _Paths:
-    __slots__ = ("_folders", "_known", "_rows", "_view")
+    __slots__ = ("_folders", "_known", "_names", "_view")
 
     def __init__(self, view: ReadView) -> None:
         self._view = view
@@ -118,7 +116,7 @@ class _Paths:
             for position, character in enumerate(text)
             if character == "/"
         }
-        self._rows: dict[PathKey, list[LineageRow]] = {}
+        self._names = FileNames(view)
 
     def matching(self, asked: str) -> list[Candidate]:
         if asked in self._known:
@@ -130,7 +128,7 @@ class _Paths:
             texts = {text: text.casefold() if fold else text for text in self._known}
             ending = [text for text, seen in texts.items() if _ends(seen, wanted)]
             if not ending and "." not in wanted.rpartition("/")[2]:
-                ending = [text for text, seen in texts.items() if _ends(_stem(seen), wanted)]
+                ending = [text for text, seen in texts.items() if _ends(stem(seen), wanted)]
             if ending:
                 keys = [self._known[text] for text in ending]
                 return self._files(keys, MatchKind.PATH_ENDING)
@@ -145,18 +143,18 @@ class _Paths:
         if name.startswith("_"):
             return []
         wanted = name.replace("::", "/").replace(".", "/")
-        found = [key for text, key in self._known.items() if _ends(_stem(text), wanted)]
+        found = [key for text, key in self._known.items() if _ends(stem(text), wanted)]
         return self._files(found, MatchKind.PATH_ENDING)
 
     def similar(self, asked: Iterable[str]) -> tuple[PathKey, ...]:
         scores: dict[str, float] = {}
         for wanted in asked:
-            last = _stem(wanted).rpartition("/")[2].casefold()
+            last = stem(wanted).rpartition("/")[2].casefold()
             matcher = SequenceMatcher(autojunk=False)
             matcher.set_seq2(last)
             by_name: dict[str, float] = {}
             for text in self._known:
-                compared = _stem(text).rpartition("/")[2].casefold()
+                compared = stem(text).rpartition("/")[2].casefold()
                 if compared not in by_name:
                     matcher.set_seq1(compared)
                     close = (
@@ -166,32 +164,21 @@ class _Paths:
                     by_name[compared] = matcher.ratio() if close else 0.0
                 if by_name[compared] >= SIMILARITY:
                     scores[text] = max(scores.get(text, 0.0), by_name[compared])
-        self._read(self._known[text] for text in scores)
+        self._names.read(self._known[text] for text in scores)
         best: dict[PathKey, float] = {}
         for text, score in scores.items():
-            current = self._names(self._known[text])[-1]
+            current = self._names.current(self._known[text])
             best[current] = max(best.get(current, 0.0), score)
-        ordered = sorted(best, key=lambda key: (-best[key], self._left(key), key.text or ""))
+        ordered = sorted(
+            best, key=lambda key: (-best[key], self._names.deleted(key), key.text or "")
+        )
         return tuple(key for key in ordered if not key.hidden)[:SIMILAR_PATHS]
 
     def _files(self, keys: Iterable[PathKey], match: MatchKind) -> list[Candidate]:
         chosen = tuple(keys)
-        if not chosen:
-            return []
-        self._read(chosen)
-        commits: dict[PathKey, set[str]] = {}
-        owners: dict[PathKey, set[PathKey]] = defaultdict(set)
-        for key in chosen:
-            names = self._names(key)
-            commits[names[-1]] = set()
-            for name in names:
-                owners[name].add(names[-1])
-        for row in self._view.commit_changes(Selection(paths=frozenset(owners))):
-            for change in row.changes:
-                for side in {change.old_path, change.new_path}:
-                    if side is not None:
-                        for current in owners.get(side, ()):
-                            commits[current].add(row.commit)
+        self._names.read(chosen)
+        onward = [self._names.onward(key) for key in chosen]
+        commits = touching_commits(self._view, ((names[-1], names) for names in onward))
         return [
             Candidate(Target(TargetKind.FILE, path=key), match, len(found))
             for key, found in commits.items()
@@ -201,47 +188,9 @@ class _Paths:
         commits = self._view.counted(Selection(folders=frozenset({folder}))).commits
         return Candidate(Target(TargetKind.FOLDER, folder), match, commits)
 
-    def _read(self, keys: Iterable[PathKey]) -> None:
-        wanted = [key for key in dict.fromkeys(keys) if key not in self._rows]
-        if not wanted:
-            return
-        for key in wanted:
-            self._rows[key] = []
-        fresh = frozenset(wanted)
-        for row in self._view.path_lineage(wanted, _REACHABLE):
-            for side in {row.old_path, row.new_path}:
-                if side is not None and side in fresh:
-                    self._rows[side].append(row)
-
-    def _names(self, key: PathKey) -> tuple[PathKey, ...]:
-        names = [key]
-        while True:
-            self._read((names[-1],))
-            rows = self._rows[names[-1]]
-            if (
-                not rows
-                or rows[-1].kind is not ChangeKind.RENAMED
-                or rows[-1].old_path != names[-1]
-            ):
-                return tuple(names)
-            following = rows[-1].new_path
-            if following is None or following in names:
-                return tuple(names)
-            names.append(following)
-
-    def _left(self, key: PathKey) -> bool:
-        rows = self._rows.get(key, [])
-        return bool(rows) and rows[-1].kind is ChangeKind.DELETED
-
 
 def _ends(text: str, wanted: str) -> bool:
     return text == wanted or text.endswith("/" + wanted)
-
-
-def _stem(text: str) -> str:
-    folder, slash, name = text.rpartition("/")
-    stem = name[: name.rindex(".")] if "." in name[1:] else name
-    return folder + slash + stem
 
 
 def _found(
@@ -268,30 +217,26 @@ def _in_code(view: ReadView, asked: str) -> list[Candidate]:
 
 
 def _named(view: ReadView, name: str) -> list[Candidate]:
-    searches = [item.search for item in variants(name)]
-    return _searched(view, Target(TargetKind.NAME, name), MatchKind.CODE_NAME, searches)
+    chosen = tiers(name, words=False, any_word=False)
+    return _searched(view, Target(TargetKind.NAME, name), MatchKind.CODE_NAME, chosen)
 
 
-def _topic(view: ReadView, text: str, searches: Iterable[Search]) -> list[Candidate]:
-    return _searched(view, Target(TargetKind.TOPIC, text), MatchKind.TOPIC, searches)
+def _topic(view: ReadView, text: str, chosen: tuple[tuple[Search, ...], ...]) -> list[Candidate]:
+    return _searched(view, Target(TargetKind.TOPIC, text), MatchKind.TOPIC, chosen)
 
 
 def _words(view: ReadView, words: tuple[str, ...], *, alone: bool) -> list[Candidate]:
     if not words:
         return []
     text = " ".join(words)
-    searches = [Search(text), Search(text, prefix=True)]
-    if alone:
-        searches += [Search(text, any_word=True), Search(text, prefix=True, any_word=True)]
-    return _topic(view, text, searches)
+    return _topic(view, text, tiers(text, words=True, any_word=alone))
 
 
 def _searched(
-    view: ReadView, target: Target, match: MatchKind, searches: Iterable[Search]
+    view: ReadView, target: Target, match: MatchKind, chosen: tuple[tuple[Search, ...], ...]
 ) -> list[Candidate]:
-    chosen = tuple(searches)
     for visibility in (_REACHABLE, _EVERY):
-        for search in chosen:
+        for search in (search for tier in chosen for search in tier):
             commits = _found(view, search, visibility)
             if commits:
                 count = len(commits) if visibility is _REACHABLE else 0

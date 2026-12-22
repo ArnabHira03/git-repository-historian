@@ -167,7 +167,7 @@ def test_misspelt_names_are_not_found_with_similar_paths(repo: TestRepo, ask: As
     assert name.similar == (PathKey("src/JsonReader.java"),)
     topic = ask("Why is there kubernetes support?").not_found
     assert topic is not None
-    assert (topic.asked, topic.similar) == (("kubernetes support",), ())
+    assert (topic.asked, topic.similar) == (("kubernetes",), ())
 
 
 def test_an_unmatched_name_beside_a_match_is_noted(repo: TestRepo, ask: Ask) -> None:

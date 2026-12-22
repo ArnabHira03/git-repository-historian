@@ -102,17 +102,17 @@ away back be because been before behind being between both but by came can can't
 code codebase come commit commits contain contains could day days developer developers did
 didn't directory do does doesn't doing don't done each else ever every exist existed existing
 exists explain file files find first folder folders for from function functions get gets git
-give go goes got had happen happened happens has have having here him history how i i'd i'm if
-in into is isn't it it's its itself just last latest led like list look made mainly make many
-may me method methods might module modules month months more most mostly much my need needed
-needs no nobody not now of often on one ones only or other our out over package packages part
-parts people person place please present project purpose reason reasons recent recently repo
-repository same see shall she should show since so some somebody someone something still such
-tell than that that's the their them then there there's these they thing things this those
-through time times to today together too under until up us use used uses using usually very want
-was wasn't way we week weeks were weren't what what's when where whether which while who who's
-whole whom whose why will with within without work works would written wrote year years yet you
-your
+give go goes got had handle handled handles handling happen happened happens has have having
+here him history how i i'd i'm if in into is isn't it it's its itself just last latest led like
+list look made mainly make many may me method methods might module modules month months more
+most mostly much my need needed needs no nobody not now of often on one ones only or other our
+out over package packages part parts people person place please present project purpose reason
+reasons recent recently repo repository same see shall she should show since so some somebody
+someone something still such support supported supports tell than that that's the their them
+then there there's these they thing things this those through time times to today together too
+under until up us use used uses using usually very want was wasn't way we week weeks were
+weren't what what's when where whether which while who who's whole whom whose why will with
+within without work works would written wrote year years yet you your
 """
 _COMMON: Final = frozenset(_COMMON_TEXT.split())
 

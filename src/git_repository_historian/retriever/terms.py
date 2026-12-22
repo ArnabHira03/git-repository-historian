@@ -44,25 +44,38 @@ def variants(term: str) -> tuple[Variant, ...]:
     return tuple(found)
 
 
+def tiers(text: str, *, words: bool, any_word: bool) -> tuple[tuple[Search, ...], ...]:
+    if words:
+        every = ((Search(text),), (Search(text, prefix=True),))
+        if not any_word:
+            return every
+        either = (Search(text, any_word=True),), (Search(text, prefix=True, any_word=True),)
+        return every + either
+    found = variants(text)
+    spelled = tuple(item.search for item in found if item.form is not Form.PREFIX)
+    begun = tuple(item.search for item in found if item.form is Form.PREFIX)
+    return (spelled, begun) if begun else (spelled,)
+
+
 def _spellings(term: str) -> Iterator[tuple[Form, str]]:
-    parts = _parts(term)
-    snake = "_".join(part.lower() for part in parts)
-    camel = "".join(part[:1].upper() + part[1:] for part in parts)
-    if len(parts) > 1:
+    pieces = parts(term)
+    snake = "_".join(piece.lower() for piece in pieces)
+    camel = "".join(piece[:1].upper() + piece[1:] for piece in pieces)
+    if len(pieces) > 1:
         yield Form.SNAKE, snake
         yield Form.CAMEL, camel
-    originals = (term, snake, camel) if len(parts) > 1 else (term,)
+    originals = (term, snake, camel) if len(pieces) > 1 else (term,)
     for text in originals:
         changed = _other_number(text)
         if changed is not None:
             yield Form.PLURAL, changed
 
 
-def _parts(term: str) -> tuple[str, ...]:
+def parts(term: str) -> tuple[str, ...]:
     if not all(_ONE_WORD.fullmatch(word) for word in term.split()):
         return ()
-    parts = tuple(_PART.findall(term))
-    return parts if "".join(parts) == _SEPARATORS.sub("", term) else ()
+    pieces = tuple(_PART.findall(term))
+    return pieces if "".join(pieces) == _SEPARATORS.sub("", term) else ()
 
 
 def _searched(text: str) -> str:

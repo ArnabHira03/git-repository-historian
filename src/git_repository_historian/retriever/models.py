@@ -186,10 +186,17 @@ class Lead:
 
 
 @dataclass(frozen=True, slots=True)
+class Representative:
+    path: PathKey
+    code_commits: int
+    topic_commits: int
+    path_match: bool
+
+
+@dataclass(frozen=True, slots=True)
 class Findings:
     target: Target
-    path: PathKey | None = None
-    topic_commits: int | None = None
+    representative: Representative | None = None
     ownership: Ownership | None = None
     partners: Partners | None = None
     pairs: Pairs | None = None
