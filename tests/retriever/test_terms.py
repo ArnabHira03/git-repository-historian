@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from git_repository_historian.retriever.terms import Form, variants
+from git_repository_historian.retriever.terms import Form, root, variants
 from git_repository_historian.store.models import Search
 
 
@@ -81,3 +81,12 @@ def test_simple_plurals_both_ways(one: str, other: str) -> None:
 @pytest.mark.parametrize("term", ["café_größe", "status", "v2", "naïve"])
 def test_odd_words_keep_the_exact_term(term: str) -> None:
     assert found(term)[0] == (Form.EXACT, term)
+
+
+@pytest.mark.parametrize("words", [("redirect", "redirects"), ("stream", "streaming")])
+def test_forms_of_a_word_share_a_root(words: tuple[str, str]) -> None:
+    assert root(words[0]) == root(words[1])
+
+
+def test_short_words_keep_their_form() -> None:
+    assert root("is") == "is"

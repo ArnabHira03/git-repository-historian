@@ -52,13 +52,20 @@ def test_exact_path_is_the_only_candidate(repo: TestRepo, ask: Ask) -> None:
 
 def test_order_is_folder_then_file_ending_then_name_then_topic(repo: TestRepo, ask: Ask) -> None:
     repo.commit_file("src/pool.py", "class MaxRetry:\n    pass\n", "Add the connection limit")
-    found = ask("Why does src/ have pool.py, MaxRetry and a connection limit?")
+    found = ask('Why does src/ have pool.py, MaxRetry and a "connection limit"?')
     assert shown(found.searched) == [
         ("src", MatchKind.EXACT_FOLDER),
         ("src/pool.py", MatchKind.PATH_ENDING),
         ("MaxRetry", MatchKind.CODE_NAME),
         ("connection limit", MatchKind.TOPIC),
     ]
+
+
+def test_loose_words_are_set_aside_when_something_is_named(repo: TestRepo, ask: Ask) -> None:
+    repo.commit_file("src/pool.py", "class MaxRetry:\n    pass\n", "Add the connection limit")
+    found = ask("Why does pool.py have a connection limit?")
+    assert shown(found.searched) == [("src/pool.py", MatchKind.PATH_ENDING)]
+    assert shown(found.not_searched) == [("connection limit", MatchKind.TOPIC)]
 
 
 def test_ties_break_by_commits_then_path_and_the_rest_are_listed(repo: TestRepo, ask: Ask) -> None:

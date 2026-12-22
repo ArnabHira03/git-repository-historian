@@ -88,7 +88,7 @@ def test_why_a_file_exists(repo: TestRepo, ask: Ask) -> None:
     assert set(ids(found)) == {first, moved, reason}
     assert other not in ids(found)
     assert required(found) == {first, reason}
-    assert set(ids(found)[:2]) == {first, reason}
+    assert {ids(found)[0], ids(found)[2]} == {first, reason}
     assert expected(found, RequirementKind.INTRODUCTION).groups == ((first,),)
     assert expected(found, RequirementKind.REASON).groups == ((reason,),)
     assert all(item.targets == (target,) for item in found.items)
@@ -119,7 +119,7 @@ def test_path_and_code_matches_count_as_one_family(repo: TestRepo, ask: Ask) -> 
     commit = repo.commit_file("retry.py", "retry = 1\n", "Start")
     item = one(ask('Why is "retry" here?'), commit)
     assert item.positions == {Family.CONTENT: 1}
-    assert item.score == pytest.approx(1 / 61)
+    assert item.score == pytest.approx(1 / 21)
 
 
 def test_several_targets_do_not_add_up(repo: TestRepo, ask: Ask) -> None:
@@ -129,7 +129,7 @@ def test_several_targets_do_not_add_up(repo: TestRepo, ask: Ask) -> None:
     assert [target.text for target in one(found, both).targets] == ["alpha_one", "beta_two"]
     assert [target.text for target in one(found, single).targets] == ["alpha_one"]
     assert ids(found).count(both) == 1
-    assert one(found, both).score <= 1 / 61
+    assert one(found, both).score <= 1 / 21
 
 
 def test_when_it_changed_requires_the_top_events(repo: TestRepo, ask: Ask) -> None:

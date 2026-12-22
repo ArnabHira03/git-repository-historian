@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import os
 import re
 import unicodedata
@@ -50,13 +51,13 @@ from git_repository_historian.retriever.representatives import by_words
 from git_repository_historian.retriever.terms import tiers
 from git_repository_historian.store.aggregates import ReadView
 from git_repository_historian.store.models import PathKey, Search
+from git_repository_historian.store.search import MAXIMUM_LIMIT
 from git_repository_historian.store.sync import IndexOptions
 
 UNREADABLE: Final = "unreadable"
 
 _CHANGED: Final = frozenset({PatchLineKind.ADDED, PatchLineKind.DELETED})
 _WORD: Final = re.compile(r"[^\W_]+")
-_GROUPS: Final = {Move.UP: 0, Move.SAME: 1, Move.DOWN: 2, None: 1}
 _ONE_COMMIT: Final = {
     FailureClass.MISSING_OBJECT: GapCause.MISSING_OBJECT.value,
     FailureClass.DAMAGED_OBJECT: GapCause.DAMAGED_OBJECT.value,
@@ -157,8 +158,15 @@ class Term:
 
 
 @dataclass(frozen=True, slots=True)
+class Word:
+    pattern: re.Pattern[str]
+    weight: float
+
+
+@dataclass(frozen=True, slots=True)
 class Focus:
     terms: tuple[Term, ...]
+    words: tuple[Word, ...]
     files: frozenset[PathKey]
     folders: tuple[str, ...]
     noise: NoiseRules
@@ -196,12 +204,32 @@ def focus(
     lineages = follow(view, paths) if paths else ()
     return Focus(
         terms=tuple(term for term in terms if term is not None),
+        words=tuple(_asked_words(view, plan)),
         files=frozenset(chain(paths, *(item.names for item in lineages))),
         folders=tuple(
             (target.text or "").strip("/") for target in chosen if target.kind is TargetKind.FOLDER
         ),
         noise=analyser_settings.noise_for(Analyser.OWNERSHIP),
     )
+
+
+def _asked_words(view: ReadView, plan: QuestionPlan) -> Iterator[Word]:
+    whole = max(view.state().index.coverage.commits, 1)
+    asked = [
+        *((word, True) for word in plan.words),
+        *((text, False) for text in (*plan.names, *plan.phrases)),
+    ]
+    for text, words in asked:
+        exact, *begun = tiers(text, words=words, any_word=False)
+        pattern = _alternatives(chain(exact, *begun))
+        if pattern:
+            searches = (*exact, *chain.from_iterable(begun))
+            matched = {
+                item.commit
+                for search in searches
+                for item in view.matching_code(search, limit=MAXIMUM_LIMIT).items
+            }
+            yield Word(_pattern(pattern), math.log(1 + whole / (1 + len(matched))))
 
 
 def _target_name(target: Target) -> str | None:
@@ -266,17 +294,54 @@ def verify(item: EvidenceItem, read: PatchRead, focus: Focus) -> EvidenceItem | 
             move=Move.SAME,
         )
     move, patch = _examined(read.result, focus)
+    strength = _strength(item.stored.commit.message.text, read.result, focus)
     if item.required and move is Move.DOWN:
         move = Move.SAME
-    return replace(item, verification=Verification.VERIFIED, move=move, patch=patch)
+    return replace(
+        item, verification=Verification.VERIFIED, move=move, patch=patch, strength=strength
+    )
 
 
-def refine(items: Iterable[EvidenceItem]) -> tuple[EvidenceItem, ...]:
-    return tuple(sorted(items, key=_group))
+def refine(items: Iterable[EvidenceItem], constant: int) -> tuple[EvidenceItem, ...]:
+    listed = tuple(items)
+    read = [item for item in listed if item.verification is not Verification.NOT_READ]
+    levels = sorted({item.strength for item in read}, reverse=True)
+    places = {level: 1 + sum(item.strength > level for item in read) for level in levels}
+
+    def position(entry: tuple[int, EvidenceItem]) -> tuple[bool, float, int]:
+        place, item = entry
+        score = 1 / (constant + place) + 1 / (constant + places[item.strength])
+        return item.move is Move.DOWN, -score, place
+
+    ordered = [item for _, item in sorted(enumerate(read, start=1), key=position)]
+    rest = [item for item in listed if item.verification is Verification.NOT_READ]
+    return (*ordered, *rest)
 
 
-def _group(item: EvidenceItem) -> tuple[bool, bool, int]:
-    return item.verification is Verification.NOT_READ, not item.required, _GROUPS[item.move]
+def _strength(message: str, result: RedactedPatchResult, focus: Focus) -> float:
+    if not focus.words:
+        return 0.0
+    lines = [
+        line
+        for file in result.files
+        if not all(map(focus.noise.path_is_noise, map(_key, _sides(file.change))))
+        for line in _changed_text(file).splitlines()
+    ]
+    said, hit = _plain(message), [False] * len(lines)
+    changed = "\n".join(lines)
+    in_message = in_patch = 0.0
+    for word in focus.words:
+        if word.pattern.search(said):
+            in_message += word.weight
+        if word.pattern.search(changed):
+            in_patch += word.weight
+            hit = [
+                seen or bool(word.pattern.search(line))
+                for seen, line in zip(hit, lines, strict=True)
+            ]
+    share = math.sqrt(sum(hit) / len(lines)) if lines else 0.0
+    whole = sum(word.weight for word in focus.words)
+    return round((in_message + in_patch * (1 + share) / 2) / (2 * whole), 6)
 
 
 def _examined(result: RedactedPatchResult, focus: Focus) -> tuple[Move, KeptPatch]:

@@ -27,7 +27,7 @@ def test_scores_counted_by_hand() -> None:
     assert both > fused_score({Family.MESSAGE: 1}, 60)
 
 
-def test_required_then_score_then_body_then_newer_then_id(repo: TestRepo, store: Store) -> None:
+def test_score_then_body_then_newer_then_id(repo: TestRepo, store: Store) -> None:
     names = ["plain", "bodied", "newer"]
     commits = [
         repo.commit_file("a.py", "1\n", "Plain"),
@@ -47,6 +47,18 @@ def test_required_then_score_then_body_then_newer_then_id(repo: TestRepo, store:
     expected = (items[4], items[3], items[1], items[2], items[0])
     for order in permutations(items):
         assert first_ranking(order) == expected
+
+
+def test_required_commits_take_turns_with_the_others(repo: TestRepo, store: Store) -> None:
+    commits = [repo.commit_file("a.py", f"{number}\n", "Change") for number in range(5)]
+    with store.open() as index, index.read_view() as view:
+        stored = view.load_commits(commits)
+    items = [
+        EvidenceItem(item, (), {}, 1.0 - number / 10, number >= 2)
+        for number, item in enumerate(stored)
+    ]
+    ranked = [commits.index(item.stored.commit.sha) for item in first_ranking(items)]
+    assert ranked == [2, 0, 3, 1, 4]
 
 
 @pytest.mark.parametrize(

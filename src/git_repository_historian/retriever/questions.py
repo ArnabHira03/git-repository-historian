@@ -6,6 +6,7 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from typing import Final
 
+from git_repository_historian.analysers.models import OwnershipBasis
 from git_repository_historian.retriever.errors import QuestionError
 from git_repository_historian.retriever.models import Intent, Interpreter, QuestionPlan, Supplied
 
@@ -97,30 +98,78 @@ pypi sqlite typescript vue.js
 """
 _PRODUCTS: Final = frozenset(_PRODUCTS_TEXT.split())
 _COMMON_TEXT: Final = """
-a about actually after all along also always an and another any anyone anything are around as at
-away back be because been before behind being between both but by came can can't class classes
-code codebase come commit commits contain contains could day days developer developers did
-didn't directory do does doesn't doing don't done each else ever every exist existed existing
-exists explain file files find first folder folders for from function functions get gets git
-give go goes got had handle handled handles handling happen happened happens has have having
-here him history how i i'd i'm if in into is isn't it it's its itself just last latest led like
-list look made mainly make many may me method methods might module modules month months more
-most mostly much my need needed needs no nobody not now of often on one ones only or other our
-out over package packages part parts people person place please present project purpose reason
-reasons recent recently repo repository same see shall she should show since so some somebody
-someone something still such support supported supports tell than that that's the their them
-then there there's these they thing things this those through time times to today together too
-under until up us use used uses using usually very want was wasn't way we week weeks were
-weren't what what's when where whether which while who who's whole whom whose why will with
-within without work works would written wrote year years yet you your
+a about actually after again against ago all almost along already also although always am among an
+and another any anybody anyone anything anyway are aren't around as ask asking at away back bad be
+because been before behind being best better between both but by came can can't cannot change
+changed changes changing class classes code codebase come comes commit commits contain contains
+could couldn't day days developer developers did didn't directory do does doesn't doing don't done
+during each either else enough especially etc even ever every everyone everything exactly exist
+existed existing exists explain far few file files find first folder folders for from function
+functions further gave get gets getting git give given gives go goes going gone good got gotten
+had hadn't happen happened happening happens hardly has hasn't have haven't having he help hence
+her here him his history how however i i'd i'll i'm i've idea if in instead into is isn't it it'd
+it'll it's its itself just keep keeps kept kind know known knows last lately latest least led less
+let let's lets life like likely long longer look looking looks lot lots made mainly make makes
+making many may maybe me mean meant method methods might mine module modules month months more
+most mostly much must my myself near nearly need needed needs never next no nobody none nor
+normally not nothing now nowadays of off often oh ok okay on once one ones only onto or other
+others ought our ours out over own package packages part particular parts past people perhaps
+person place places please point possible possibly present presumably pretty previous probably
+project purpose put question quite rather real really reason reasons recent recently regarding
+repo repository right said same saw say says see seem seems seen several shall she should
+shouldn't show since so some somebody someone something sometimes somewhere soon sort still such
+sure take taken takes tell tend tends than thank thanks that that's the their them themselves then
+there there's these they they're thing things think thinking this those though through thus time
+times to today together too took toward towards tried try trying typically under unless until up
+upon us use used uses using usual usually various very via want wanted wants was wasn't way ways
+we we'd we'll we're we've week weeks well went were weren't what what's whatever when whenever
+where wherever whether which whichever while who who's whoever whole whom whose why will wish with
+within without won't wonder wondering work worked working works would wouldn't year years yes yet
+you you're your
 """
 _COMMON: Final = frozenset(_COMMON_TEXT.split())
+_WEAK_TEXT: Final = """
+actual add added adding adds alter altered apart appear appeared appears architecture area arrive
+arrived authored became become becomes becoming began begin beginning big bigger biggest bit
+branch broad brought build building built call called case cause close closely closest commonly
+companion companions complete completely contribute contributed contributes contributing
+contribution contributions contributor contributors create created current currently decide
+decided decision design designed develop developed development different drive drop drove earlier
+earliest early edit edited editing edits end ended entire entirely evolution evolve evolved fact
+feature features final finally fold general generally go-to grew grow grown growth hand handle
+handled handles handling hear important improve improved improvement include included initial
+initially involved journey land landed large largest late later lead leading lifetime lived main
+maintain maintained maintainer maintainers major manage milestones minor modified modify move
+moved moves name named new newer notable old older origin original originally overall period point
+problem problems progress progressed purpose rationale reasoning refactoring related relationship
+restructured restructuring rewrite role serve serves shape ship shipped ships significant sit sits
+small solve solved solves source start started starting state step stop stopped stops story
+structural structure stuff support supported supports suppose supposed sweeping thought throughout
+timeline total touch touched touches touching turn turned update updated updates updating walk
+whenever wide worth writes writing written wrote
+"""
+_WEAK: Final = frozenset(_WEAK_TEXT.split())
 
 _CHANGED: Final = (
     r"(?:chang(?:e|ed|ing)|add(?:ed)?|introduced?|removed?|deleted?|renamed?|replaced?|dropp?(?:ed)?"
-    r"|moved?|modif(?:y|ied)|updated?|rewritten|refactor(?:ed)?|reverted?|fix(?:ed)?|touch(?:ed)?)"
+    r"|moved?|modif(?:y|ied)|updated?|rewritten|refactor(?:ed)?|reverted?|fix(?:ed)?|touch(?:ed)?"
+    r"|switch(?:ed)?|split|merged?|deprecated?|taken\s+out|got\s+rid\s+of|get\s+rid\s+of)"
 )
 _NOT_END: Final = r"[^?!\n]"
+_TOUCH: Final = (
+    r"(?:co-?)?(?:chang(?:e|es|ed|ing)|edit(?:s|ed|ing)?|touch(?:es|ed|ing)?|modif(?:y|ies|ied|ying)"
+    r"|updat(?:e|es|ed|ing)|mov(?:e|es|ed|ing)|commit(?:s|ted|ting)?|alter(?:s|ed|ing)?"
+    r"|tweak(?:s|ed|ing)?|adjust(?:s|ed|ing)?)"
+)
+_OFTEN: Final = (
+    r"(?:(?:often|usually|always|most|mostly|typically|frequently|commonly|regularly"
+    r"|generally)\s+)?"
+)
+_BESIDE: Final = (
+    r"(?:together|along(?:side)?|in\s+(?:tandem|lockstep|step|sync|parallel|concert|unison)"
+    r"|hand\s+in\s+hand|side\s+by\s+side|at\s+the\s+same\s+time|in\s+one\s+go)"
+)
+_LEAD_ROLE: Final = r"(?:main|original|primary|top|biggest|lead|principal|key|core|most\s+active)"
 _WORDING: Final = tuple(
     (intent, _compiled(pattern))
     for intent, pattern in (
@@ -131,22 +180,71 @@ _WORDING: Final = tuple(
         ),
         (
             Intent.CHANGES_TOGETHER,
-            r"\b(?:co-?)?chang(?:es?|ed|ing)\s+(?:(?:often|usually|always|most)\s+)?"
-            r"(?:together|along(?:side)?|with)\b",
+            rf"\b({_TOUCH})\b(?:\s+[\w/.-]+){{0,2}}?\s+({_BESIDE})(?:\s+with)?\b",
         ),
-        (Intent.CHANGES_TOGETHER, r"\b(?:related\s+files|(?:de)?coupled|coupling|co-?changes?)\b"),
-        (Intent.CHANGES_TOGETHER, r"\b(?:go(?:es)?|modified|updated|edited)\s+together\b"),
-        (Intent.OWNERSHIP, r"\b(?:who|owns?|owned|owners?|ownership|knows|most\s+history)\b"),
+        (
+            Intent.CHANGES_TOGETHER,
+            rf"\b(?:co-?)?(?:chang(?:es?|ed|ing)|committed|modified|updated|edited|touched)\s+"
+            rf"{_OFTEN}(?:with|along)\b",
+        ),
+        (
+            Intent.CHANGES_TOGETHER,
+            rf"\b(?:what|which|anything)\b{_NOT_END}{{0,60}}?\b(?:else|other\s+[\w-]+)\b"
+            rf"(?!\s+(?:changed|happened)\b){_NOT_END}{{0,100}}?\b(?:needs?|have\s+to|has\s+to"
+            rf"|should|must|tends?|break|affect(?:s|ed)?|follow|{_TOUCH})\b",
+        ),
+        (
+            Intent.CHANGES_TOGETHER,
+            r"\b(?:if|when(?:ever)?|every\s+time|each\s+time|any\s*time)\s+"
+            r"(?:i|we|you|one|people|someone|somebody|anyone|devs|developers)\s+(?:\w+ly\s+)?"
+            r"(?:change|edit|touch|modify|update|move|alter|tweak|adjust|work\s+on)\b",
+        ),
+        (
+            Intent.CHANGES_TOGETHER,
+            r"\b(?:related\s+files|(?:de)?coupled|coupling|co-?chang(?:e|es|ed|ing)|companions?"
+            r"|counterparts?|hand\s+in\s+hand|in\s+(?:tandem|lockstep)|knock-?on|ripple"
+            r"|same\s+commits?|same\s+change)\b",
+        ),
+        (
+            Intent.CHANGES_TOGETHER,
+            r"\b(?:go(?:es)?|modified|updated|edited|belongs?|travels?|comes?|paired|ships?)\s+"
+            r"(?:together|along(?:side)?)\b",
+        ),
+        (
+            Intent.CHANGES_TOGETHER,
+            rf"\balso\s+(?:\w+ly\s+)?(?:needs?|have|has|gets?|got|be|been)\b{_NOT_END}{{0,40}}?"
+            rf"\b{_TOUCH}\b",
+        ),
+        (
+            Intent.OWNERSHIP,
+            r"(?<!\busers\s)(?<!\bpeople\s)(?<!\bthose\s)(?<!\banyone\s)(?<!\bsomeone\s)"
+            r"(?<!\bdevelopers\s)(?<!\bcallers\s)(?<!\bclients\s)"
+            r"\b(?:who(?:'s|m|se)?|owns|owned|owners?|ownership|knows|most\s+history)\b",
+        ),
         (Intent.OWNERSHIP, r"\bmaintain(?:s|ed|ers?)\b"),
         (
-            Intent.EVOLUTION,
-            rf"\b(how\s+(?:has|have|did))\b{_NOT_END}{{0,200}}?"
-            r"\b(chang(?:e|ed)|develop(?:ed)?|gr[eo]wn?|progress(?:ed)?)\b",
+            Intent.OWNERSHIP,
+            rf"\b(?:{_LEAD_ROLE}\s+(?:authors?|contributors?|developers?|committers?|person)"
+            r"|(?:which|what)\s+(?:person|people|developers?|contributors?|engineers?|authors?)"
+            r"|contributors|experts?|go-to\s+(?:person|developer)|point\s+of\s+contact)\b",
         ),
         (
             Intent.EVOLUTION,
-            r"\b(?:architecture|evol(?:ve[sd]?|ving|ution)|over\s+(?:time|the\s+years)"
-            r"|current\s+(?:shape|structure)|history\s+of)\b",
+            rf"\b(how\s+(?:has|have|had|did))\b{_NOT_END}{{0,200}}?"
+            r"\b(chang(?:e|ed)|develop(?:ed)?|gr[eo]wn?|progress(?:ed)?|improved?|matured?"
+            r"|evolved?|shift(?:ed)?|moved?|restructured|reworked|been\s+handled"
+            r"|end(?:ed)?\s+up|bec[oa]me|come\s+(?:to|about)|get\s+(?:to|here))\b",
+        ),
+        (Intent.EVOLUTION, r"\bhow\s+(?:has|have|had)\b"),
+        (
+            Intent.EVOLUTION,
+            r"\b(?:architecture|evol(?:ve[sd]?|ving|ution)|current\s+(?:shape|structure|form|design)"
+            r"|(?:over|through(?:out)?|across|down)\s+(?:time|(?:the\s+)?(?:years|releases|versions))"
+            r"|history\s+(?:of|behind)|'s\s+history|(?:whole|full|entire|brief|short)\s+history"
+            r"|stor(?:y|ies)|timeline|journey|milestones?|walk\s+(?:me|us)\s+through|trace"
+            r"|from\s+(?:the\s+)?(?:start|beginning|day\s+one)|since\s+the\s+(?:start|beginning)"
+            r"|(?:big|bigger|biggest|major|main|significant|notable|important|large|structural"
+            r"|sweeping|key)\s+(?:\w+\s+)?(?:changes|shifts|steps|rewrites|refactorings))\b",
         ),
         (
             Intent.WHY_EXISTS,
@@ -155,18 +253,57 @@ _WORDING: Final = tuple(
         ),
         (
             Intent.WHEN_CHANGED,
-            r"\b(?:when\s+(?:did|was|were|has|have)|changed|introduced|removed)\b",
+            rf"(?=\bwhy\s+(?:was|were|did|has|have)\b){_NOT_END}{{0,200}}?\b({_CHANGED})\b",
         ),
         (
             Intent.WHEN_CHANGED,
-            rf"\b(why\s+(?:was|were|did|has|have))\b{_NOT_END}{{0,200}}?\b({_CHANGED})\b",
+            r"\b(?:when\s+(?:did|was|were|has|have|had|exactly)|since\s+when|how\s+long\s+ago"
+            r"|at\s+(?:what|which)\s+point|(?:what|which)\s+(?:release|version|year|month|date"
+            r"|commits?|pr|pull\s+request)|changed|(?:re-?)?introduced|removed|reverted|undone"
+            r"|rolled\s+back|backed\s+out)\b",
         ),
-        (Intent.WHEN_CHANGED, r"\b(?:what|which)\s+(?:commits?\s+)?(?:recent(?:ly)?\s+)?changes\b"),
+        (Intent.WHEN_CHANGED, r"\b(?:what|which)\s+(?:recent(?:ly)?\s+)?changes\b"),
+        (Intent.WHEN_CHANGED, rf"\b(did)\b{_NOT_END}{{0,200}}?\b(ever)\b"),
+        (Intent.WHEN_CHANGED, r"(?:^|[,;.]\s*|\band\s+)when\b"),
         (
             Intent.WHY_EXISTS,
-            r"\b(?:why\s+(?:is|are|do|does|has|have)(?:n't)?|purpose\s+of|reasons?\s+(?:for|behind))\b",
+            r"\bwhy(?:'s)?\b(?:\s+(?:is|are|was|were|do|does|did|has|have|had)(?:n't)?\b)?",
+        ),
+        (
+            Intent.WHY_EXISTS,
+            r"\b(?:purposes?|rationale|motivat(?:ion|ions|ed)|reasons?|reasoning|justification"
+            r"|how\s+come|(?:idea|thinking|point|intent|intention|need|logic)\s+(?:of|behind|for)"
+            r"|(?:meant|supposed|intended)\s+to|(?:what|which)\s+(?:problems?|need|bug|issue)"
+            r"|what\s+(?:prompted|triggered|caused|drove|motivated))\b",
+        ),
+        (
+            Intent.WHY_EXISTS,
+            rf"\b(what(?:'s|\s+(?:is|are|was|were|does|do|did)))\b{_NOT_END}{{0,200}}?"
+            r"\b(for(?=\s*(?:[?.!]|$))|doing|do(?=\s*(?:[?.!]|$)))",
         ),
     )
+)
+_BASES: Final = (
+    (
+        OwnershipBasis.RECENT,
+        _compiled(
+            r"\b(?:recent(?:ly)?|lately|currently|current|nowadays|now|these\s+days|of\s+late"
+            r"|at\s+the\s+moment|right\s+now|today|(?:this|(?:the\s+)?(?:last|past))\s+"
+            r"(?:(?:few|couple\s+of|\d+|twelve|six|three)\s+)?(?:years?|months?|weeks?|quarter))\b"
+        ),
+    ),
+    (
+        OwnershipBasis.ALL_TIME,
+        _compiled(
+            r"\b(?:wr(?:ote|itten)|authored|authors?|creat(?:ed|ors?)|built|made|started|began"
+            r"|contributed|contributors?|contributions?|overall|in\s+total|ever|all[\s-]+time"
+            r"|historically|over\s+(?:the\s+years|time)|was\s+behind|were\s+behind|originally"
+            r"|most\s+(?:commits|history|of\s+the)|did\s+most|has\s+done\s+(?:the\s+)?most)\b"
+        ),
+    ),
+)
+_WHOLE: Final = _compiled(
+    r"\b(?:overall|project|repo(?:sitory)?|code\s?base|architecture|in\s+general)\b"
 )
 _ACTIONS: Final = _compiled(
     r"\b(?:change|changed|added|introduced?|removed|deleted|renamed|replaced|dropped|moved|modified"
@@ -214,7 +351,10 @@ def interpret(question: str) -> QuestionPlan:
     text = _ADDRESS.sub(_blank, text)
     since, until, text = _take_dates(text)
     text = _take_tokens(text, found)
+    basis = _basis(text)
+    whole = _WHOLE.search(text) is not None
     intents, text = _take_intents(text)
+    words = _words(text, weak=not whole and not (found.paths or found.names or found.phrases))
     return QuestionPlan(
         intents=intents or (Intent.WHY_EXISTS,),
         assumed=not intents,
@@ -222,9 +362,11 @@ def interpret(question: str) -> QuestionPlan:
         names=_unique(found.names),
         phrases=_unique(found.phrases),
         commits=_unique(found.commits),
-        words=_words(text)[:MAXIMUM_ENTRIES],
+        words=words[:MAXIMUM_ENTRIES],
         since=since,
         until=until,
+        basis=basis if Intent.OWNERSHIP in intents else OwnershipBasis.WEIGHTED,
+        whole=whole and not (words or found.paths or found.names or found.phrases),
     )
 
 
@@ -234,6 +376,10 @@ def check_plan(plan: QuestionPlan) -> QuestionPlan:
         raise QuestionError("a question plan needs at least one intent")
     if not all(isinstance(intent, Intent) for intent in plan.intents):
         raise QuestionError("the question plan has an unknown intent")
+    if not isinstance(plan.basis, OwnershipBasis):
+        raise QuestionError("the question plan has an unknown ownership ranking")
+    if type(plan.whole) is not bool:
+        raise QuestionError("the question plan must say whether the whole repository is meant")
     if type(plan.assumed) is not bool:
         raise QuestionError("the question plan must say whether the intent was assumed")
     if not isinstance(plan.supplied, frozenset) or not all(
@@ -459,10 +605,17 @@ def _take_intents(text: str) -> tuple[tuple[Intent, ...], str]:
     return tuple(dict.fromkeys(found)), text
 
 
-def _words(text: str) -> tuple[str, ...]:
-    found: list[str] = []
+def _basis(text: str) -> OwnershipBasis:
+    return next(
+        (basis for basis, pattern in _BASES if pattern.search(text)), OwnershipBasis.WEIGHTED
+    )
+
+
+def _words(text: str, *, weak: bool) -> tuple[str, ...]:
+    strong: list[str] = []
+    others: list[str] = []
     for match in _WORD.finditer(text):
         word = re.sub(r"'s$", "", match[0].lower())
         if len(word) > 1 and any(map(str.isalpha, word)) and word not in _COMMON:
-            found.append(word)
-    return _unique(found)
+            (others if word in _WEAK else strong).append(word)
+    return _unique(strong or (others if weak else ()))

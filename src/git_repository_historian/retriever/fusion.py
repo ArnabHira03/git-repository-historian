@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
+from itertools import zip_longest
 
 from git_repository_historian.retriever.models import EvidenceItem, Family
 
@@ -18,14 +19,18 @@ def fused_score(positions: Mapping[Family, int], constant: int) -> float:
 
 
 def first_ranking(items: Iterable[EvidenceItem]) -> tuple[EvidenceItem, ...]:
-    return tuple(sorted(items, key=_position))
+    ordered = sorted(items, key=_position)
+    required = [item for item in ordered if item.required]
+    others = [item for item in ordered if not item.required]
+    return tuple(
+        item for pair in zip_longest(required, others) for item in pair if item is not None
+    )
 
 
-def _position(item: EvidenceItem) -> tuple[bool, float, bool, float, str]:
+def _position(item: EvidenceItem) -> tuple[float, bool, float, str]:
     commit = item.stored.commit
     _, _, body = commit.message.text.strip().partition("\n")
     return (
-        not item.required,
         -item.score,
         not body.strip(),
         -commit.author.when.timestamp(),

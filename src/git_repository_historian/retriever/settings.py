@@ -32,8 +32,9 @@ class RetrieverSettings:
     topic_files: int = 3
     topic_commits: int = 2
     topic_commits_with_path: int = 1
-    fusion_constant: int = 60
+    fusion_constant: int = 20
     batch_commits: int = 20
+    minimum_commits: int = 40
     maximum_commits: int = 100
     maximum_seconds: float = 10.0
     reason_words: tuple[str, ...] = DEFAULT_REASON_WORDS
@@ -96,6 +97,7 @@ _CHECKS: Final[Mapping[str, Check]] = MappingProxyType(
         "topic_commits_with_path": _at_least(0),
         "fusion_constant": _at_least(1),
         "batch_commits": _at_least(1),
+        "minimum_commits": _at_least(0),
         "maximum_commits": _at_least(1),
         "maximum_seconds": _above_zero,
         "reason_words": _reason_words,

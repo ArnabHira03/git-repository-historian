@@ -6,7 +6,13 @@ from datetime import UTC, datetime
 
 import pytest
 
-from git_repository_historian.analysers.models import EvidenceLevel, Exclusion, NoteKind, Ownership
+from git_repository_historian.analysers.models import (
+    EvidenceLevel,
+    Exclusion,
+    NoteKind,
+    Ownership,
+    OwnershipBasis,
+)
 from git_repository_historian.analysers.ownership import ownership
 from git_repository_historian.analysers.settings import AnalyserSettings
 from git_repository_historian.analysers.weighting import DAY_SECONDS
@@ -208,7 +214,29 @@ def test_nothing_in_the_area(view: ReadView) -> None:
 
 
 def test_a_target_is_required(view: ReadView) -> None:
-    with pytest.raises(ValueError, match="path or a folder"):
+    with pytest.raises(ValueError, match="a path, a folder or the whole"):
         ownership(view, SETTINGS)
-    with pytest.raises(ValueError, match="path or a folder"):
+    with pytest.raises(ValueError, match="a path, a folder or the whole"):
         ownership(view, SETTINGS, path=PathKey("a"), folder="b")
+    with pytest.raises(ValueError, match="a path, a folder or the whole"):
+        ownership(view, SETTINGS, folder="b", whole=True)
+
+
+def test_each_basis_ranks_its_own_way(repo: TestRepo, store: Store) -> None:
+    author(repo, "Alice", "alice@example.com")
+    for number in range(4):
+        repo.commit_file("a.py", f"{number}\n", "Old work")
+    repo.clock += 2 * YEAR
+    author(repo, "Bob", "bob@example.com")
+    for number in range(4, 7):
+        repo.commit_file("a.py", f"{number}\n", "New work")
+
+    def ranked(view: ReadView, basis: OwnershipBasis) -> list[tuple[str, int]]:
+        result = ownership(view, SETTINGS, whole=True, basis=basis)
+        assert result.basis is basis
+        return [(owner.person.name, owner.commits.unweighted) for owner in result.owners]
+
+    with store.open() as index, index.read_view() as view:
+        assert ranked(view, OwnershipBasis.ALL_TIME) == [("Alice", 4), ("Bob", 3)]
+        assert ranked(view, OwnershipBasis.WEIGHTED) == [("Bob", 3), ("Alice", 4)]
+        assert ranked(view, OwnershipBasis.RECENT) == [("Bob", 3)]

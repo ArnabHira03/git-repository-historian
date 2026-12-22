@@ -9,6 +9,27 @@ from typing import Final
 from git_repository_historian.store.models import Search
 
 MINIMUM_PREFIX: Final = 4
+MINIMUM_ROOT: Final = 4
+
+_ENDINGS: Final = (
+    ("ations", "at"),
+    ("ation", "at"),
+    ("ments", ""),
+    ("ment", ""),
+    ("ingly", ""),
+    ("ies", ""),
+    ("ing", ""),
+    ("ed", ""),
+    ("ly", ""),
+    ("ches", "ch"),
+    ("shes", "sh"),
+    ("sses", "ss"),
+    ("xes", "x"),
+    ("ss", "ss"),
+    ("us", "us"),
+    ("is", "is"),
+    ("s", ""),
+)
 
 _PART: Final = re.compile(r"[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z]+\d*|[A-Z]+\d*|\d+")
 _SEPARATORS: Final = re.compile(r"[\W_]+")
@@ -44,12 +65,28 @@ def variants(term: str) -> tuple[Variant, ...]:
     return tuple(found)
 
 
+def root(word: str) -> str:
+    text = word.lower()
+    if not text.isascii() or not text.isalpha():
+        return word
+    for ending, kept in _ENDINGS:
+        if text.endswith(ending) and len(text) - len(ending) >= MINIMUM_ROOT:
+            text = text[: len(text) - len(ending)] + kept
+            if ending in ("ing", "ed") and text[-1] == text[-2] and text[-1] not in "lsz":
+                text = text[:-1]
+            break
+    if len(text) > MINIMUM_ROOT and text.endswith("e"):
+        text = text[:-1]
+    return text
+
+
 def tiers(text: str, *, words: bool, any_word: bool) -> tuple[tuple[Search, ...], ...]:
     if words:
-        every = ((Search(text),), (Search(text, prefix=True),))
+        roots = " ".join(map(root, text.split()))
+        every = ((Search(text),), (Search(roots, prefix=True),))
         if not any_word:
             return every
-        either = (Search(text, any_word=True),), (Search(text, prefix=True, any_word=True),)
+        either = (Search(text, any_word=True),), (Search(roots, prefix=True, any_word=True),)
         return every + either
     found = variants(text)
     spelled = tuple(item.search for item in found if item.form is not Form.PREFIX)

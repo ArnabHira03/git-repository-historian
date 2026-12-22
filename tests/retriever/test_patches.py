@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -310,9 +311,43 @@ def test_refining_keeps_the_earlier_order(repo: TestRepo, check: Check) -> None:
         item(6, None, required=True),
         item(7, None),
     ]
-    refined = refine(items)
-    assert [commits.index(entry.stored.commit.sha) for entry in refined] == [1, 0, 4, 3, 5, 2, 6, 7]
-    assert refine(refined) == refined
+    refined = refine(items, 20)
+    assert [commits.index(entry.stored.commit.sha) for entry in refined] == [0, 1, 3, 4, 5, 2, 6, 7]
+    assert refine(refined, 20) == refined
+
+
+def test_refining_raises_commits_whose_patch_answers_better(repo: TestRepo, check: Check) -> None:
+    commits = [repo.commit_file("engine.py", f"{number}\n", "Change") for number in range(4)]
+    found = check("Why does engine.py exist?")
+    items = [
+        replace(
+            found.item(commit),
+            verification=Verification.VERIFIED,
+            patch=KeptPatch((), 0),
+            move=Move.SAME,
+            strength=strength,
+        )
+        for commit, strength in zip(commits, (0.0, 0.0, 0.0, 0.9), strict=True)
+    ]
+    refined = [commits.index(entry.stored.commit.sha) for entry in refine(items, 1)]
+    assert refined.index(3) < 3
+    assert [number for number in refined if number != 3] == [0, 1, 2]
+
+
+def test_strength_counts_asked_words_in_the_message_and_the_patch(
+    repo: TestRepo, check: Check
+) -> None:
+    both = repo.commit_file("engine.py", "retry = 1\n", "Add retry")
+    patch_only = repo.commit_file("engine.py", "retry = 2\n", "Change")
+    neither = repo.commit_file("engine.py", "retry = 2\nother = 1\n", "More")
+    found = check("Why does engine.py retry?")
+    strengths = []
+    for commit in (both, patch_only, neither):
+        (read,) = found.source.read([commit])
+        item = verify(found.item(commit), read, found.focus)
+        assert isinstance(item, EvidenceItem)
+        strengths.append(item.strength)
+    assert strengths[0] > strengths[1] > strengths[2] == 0
 
 
 def test_inconsistent_reads_are_refused(repo: TestRepo, check: Check) -> None:

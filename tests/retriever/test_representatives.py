@@ -13,7 +13,7 @@ from git_repository_historian.retriever.models import (
     Target,
     TargetKind,
 )
-from git_repository_historian.retriever.representatives import TopicFiles, topic_files
+from git_repository_historian.retriever.representatives import TopicFiles, topic_files, topic_folder
 from git_repository_historian.retriever.settings import RetrieverSettings
 from git_repository_historian.store.models import PathKey
 from tests.conftest import TestRepo
@@ -87,9 +87,9 @@ def test_prose_comes_after_code(repo: TestRepo, choose: Choose) -> None:
     for number in range(3):
         repo.write("HISTORY.rst", f"retry {number}\n")
         repo.write("retry.md", f"retry {number}\n")
-        repo.write("a.py", f"retry = {number // 2}\n")
+        repo.write("retry.py", f"retry = {number}\n")
         repo.commit(f"Change {number}")
-    assert names(choose("retry")) == ["a.py", "retry.md", "HISTORY.rst"]
+    assert names(choose("retry")) == ["retry.py", "retry.md", "HISTORY.rst"]
 
 
 def test_noise_files_are_left_out(repo: TestRepo, choose: Choose) -> None:
@@ -121,14 +121,21 @@ def test_none_qualify(repo: TestRepo, choose: Choose) -> None:
     ]
 
 
-def test_any_word_is_used_only_when_no_commit_has_every_word(
-    repo: TestRepo, choose: Choose
-) -> None:
+def test_a_message_with_every_word_does_not_hide_the_file(repo: TestRepo, choose: Choose) -> None:
     for number in range(2):
         repo.commit_file("pool.py", f"pool = {number}\n", f"Change {number}")
     assert names(choose("pool chunked")) == ["pool.py"]
     repo.commit_file("notes.txt", "x\n", "A chunked pool")
-    assert names(choose("pool chunked")) == []
+    assert names(choose("pool chunked")) == ["pool.py"]
+
+
+def test_folder_named_by_the_words(repo: TestRepo, store: Store) -> None:
+    repo.commit_file("src/auth/handlers/basic.py", "1\n", "Add")
+    repo.commit_file("docs/pages/basic.md", "1\n", "Add")
+    with store.open() as index, index.read_view() as view:
+        assert topic_folder(view, ("auth", "handlers")) == "src/auth/handlers"
+        assert topic_folder(view, ("auth",)) == "src/auth"
+        assert topic_folder(view, ("streaming",)) is None
 
 
 def test_names_and_phrases_use_their_spellings(repo: TestRepo, choose: Choose) -> None:

@@ -18,6 +18,7 @@ from git_repository_historian.retriever.models import (
     TargetKind,
 )
 from git_repository_historian.retriever.paths import FileNames, stem, touching_commits
+from git_repository_historian.retriever.representatives import is_prose, topic_folder
 from git_repository_historian.retriever.settings import RetrieverSettings
 from git_repository_historian.retriever.terms import tiers
 from git_repository_historian.store.aggregates import ReadView
@@ -54,6 +55,7 @@ def resolve(view: ReadView, plan: QuestionPlan, settings: RetrieverSettings) -> 
     unmatched: list[str] = []
     absent: list[str] = []
     candidates: list[Candidate] = []
+    alone = False
 
     for asked in plan.paths:
         found = paths.matching(asked) or _in_code(view, asked)
@@ -75,7 +77,10 @@ def resolve(view: ReadView, plan: QuestionPlan, settings: RetrieverSettings) -> 
             if not found:
                 unmatched.append(phrase)
             candidates.extend(found)
-        candidates.extend(_words(view, plan.words, alone=not candidates and not unmatched))
+        alone = not candidates and not unmatched
+        if alone and (folder := topic_folder(view, plan.words)) is not None:
+            candidates.append(paths.folder(folder, MatchKind.TOPIC_FOLDER))
+        candidates.extend(_words(view, plan.words, alone=alone))
         absent = [
             word for word in plan.words if not _found(view, Search(word, prefix=True), _EVERY)
         ]
@@ -83,6 +88,16 @@ def resolve(view: ReadView, plan: QuestionPlan, settings: RetrieverSettings) -> 
     required, leads, unknown = _commits(view, plan.commits, settings.searched_targets)
     unmatched.extend(unknown)
     ordered = _ordered(candidates)
+    aside: tuple[Candidate, ...] = ()
+    if not alone:
+        loose = " ".join(plan.words)
+        aside = tuple(
+            item for item in ordered if item.match is MatchKind.TOPIC and _is(item, loose)
+        )
+        if len(aside) < len(ordered):
+            ordered = tuple(item for item in ordered if item not in aside)
+        else:
+            aside = ()
     notes.extend(Note(NoteKind.NAME_NOT_FOUND, asked=text) for text in (*unmatched, *absent))
     asked_for = tuple(unmatched) or ((" ".join(plan.words),) if plan.words else ())
 
@@ -90,7 +105,7 @@ def resolve(view: ReadView, plan: QuestionPlan, settings: RetrieverSettings) -> 
         return Resolution(
             Outcome.RETRIEVED,
             ordered[: settings.searched_targets],
-            ordered[settings.searched_targets :],
+            (*ordered[settings.searched_targets :], *aside),
             required,
             leads,
             notes=tuple(notes),
@@ -99,7 +114,8 @@ def resolve(view: ReadView, plan: QuestionPlan, settings: RetrieverSettings) -> 
         searched = view.state().index.coverage.commits
         similar = paths.similar((*plan.paths, *plan.names))
         return Resolution(Outcome.NOT_FOUND, not_found=NotFound(asked_for, similar, searched))
-    if WHOLE_REPOSITORY.isdisjoint(plan.intents):
+    whole = WHOLE_REPOSITORY | ({Intent.OWNERSHIP} if plan.whole else frozenset())
+    if whole.isdisjoint(plan.intents):
         return Resolution(Outcome.TARGET_NEEDED)
     return Resolution(Outcome.RETRIEVED)
 
@@ -122,7 +138,7 @@ class _Paths:
         if asked in self._known:
             return self._files((self._known[asked],), MatchKind.EXACT_PATH)
         if asked in self._folders:
-            return [self._folder(asked, MatchKind.EXACT_FOLDER)]
+            return [self.folder(asked, MatchKind.EXACT_FOLDER)]
         for fold in (False, True):
             wanted = asked.casefold() if fold else asked
             texts = {text: text.casefold() if fold else text for text in self._known}
@@ -136,14 +152,20 @@ class _Paths:
                 text for text in self._folders if _ends(text.casefold() if fold else text, wanted)
             ]
             if folders:
-                return [self._folder(text, MatchKind.PATH_ENDING) for text in folders]
+                return [self.folder(text, MatchKind.PATH_ENDING) for text in folders]
         return []
 
     def named(self, name: str) -> list[Candidate]:
         if name.startswith("_"):
             return []
         wanted = name.replace("::", "/").replace(".", "/")
-        found = [key for text, key in self._known.items() if _ends(stem(text), wanted)]
+        found = [
+            key
+            for text, key in self._known.items()
+            if _ends(stem(text), wanted) or _ends(text, name)
+        ]
+        spoken = [key for key in found if not is_prose(key)]
+        found = spoken or found
         return self._files(found, MatchKind.PATH_ENDING)
 
     def similar(self, asked: Iterable[str]) -> tuple[PathKey, ...]:
@@ -184,9 +206,13 @@ class _Paths:
             for key, found in commits.items()
         ]
 
-    def _folder(self, folder: str, match: MatchKind) -> Candidate:
+    def folder(self, folder: str, match: MatchKind) -> Candidate:
         commits = self._view.counted(Selection(folders=frozenset({folder}))).commits
         return Candidate(Target(TargetKind.FOLDER, folder), match, commits)
+
+
+def _is(item: Candidate, text: str) -> bool:
+    return item.target.text == text
 
 
 def _ends(text: str, wanted: str) -> bool:

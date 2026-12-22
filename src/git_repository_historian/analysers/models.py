@@ -185,6 +185,12 @@ class Concentration:
     majority_unweighted: int
 
 
+class OwnershipBasis(StrEnum):
+    WEIGHTED = "weighted"
+    RECENT = "recent"
+    ALL_TIME = "all_time"
+
+
 @dataclass(frozen=True, slots=True)
 class Ownership:
     path: PathKey | None
@@ -198,6 +204,7 @@ class Ownership:
     lineage: FileLineage | None
     leads: bool
     evidence: Evidence
+    basis: OwnershipBasis = OwnershipBasis.WEIGHTED
 
 
 @dataclass(frozen=True, slots=True)

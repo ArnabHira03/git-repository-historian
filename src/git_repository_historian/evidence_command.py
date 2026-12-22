@@ -9,6 +9,7 @@ from rich.console import Console
 from rich.markup import escape
 from rich.table import Table
 
+from git_repository_historian.analysers.models import OwnershipBasis
 from git_repository_historian.command_common import (
     DEFAULT_LIMIT,
     NOTE_TEXTS,
@@ -221,6 +222,13 @@ def _requirements(requirements: Iterable[Requirement]) -> Table:
     return table
 
 
+BASIS_TEXTS: Final = {
+    OwnershipBasis.WEIGHTED: "recent work counts more",
+    OwnershipBasis.RECENT: "last year of history only",
+    OwnershipBasis.ALL_TIME: "all of history counts equally",
+}
+
+
 def _finding_lines(finding: Findings) -> Iterable[str]:
     name = "the repository" if finding.target is None else target_text(finding.target)
     if finding.representative is not None:
@@ -231,7 +239,7 @@ def _finding_lines(finding: Findings) -> Iterable[str]:
             f"{percent_text(owner.commit_share)}"
             for owner in finding.ownership.owners[:LISTED]
         )
-        yield f"Most history in {name}: {owners}"
+        yield f"Most history in {name} ({BASIS_TEXTS[finding.ownership.basis]}): {owners}"
     if finding.partners is not None and finding.partners.partners:
         partners = ", ".join(
             f"{path_text(item.path)} {count_text(item.shared)}"

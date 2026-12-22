@@ -116,7 +116,9 @@ def test_ownership_and_partners_are_shown(repo: TestRepo) -> None:
         repo.commit_file("b.py", f"b{number}\n", f"Both {number}")
     code, output = evidence(repo, "Who owns a.py and what changes together with it?")
     assert code == 0, output
-    assert re.search(r"Most history in a\.py: \S.* 4 \(\d\.\d\) commits, 100%", output)
+    assert re.search(r"Most history in a\.py \(recent work counts more\): \S.* 4 \(", output)
+    _, every = evidence(repo, "Who has the most commits of all time in a.py?")
+    assert "Most history in a.py (all of history counts equally): " in every
     assert "Changes together with a.py: b.py 4" in output
     assert "are in brackets" in output
 

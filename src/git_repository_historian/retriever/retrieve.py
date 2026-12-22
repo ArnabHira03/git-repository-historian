@@ -6,12 +6,14 @@ from collections.abc import Callable
 from contextlib import closing
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Final
 
 from git_repository_historian.analysers.evidence import state_notes
 from git_repository_historian.analysers.settings import AnalyserSettings
 from git_repository_historian.analysers.settings import load_settings as load_analyser_settings
 from git_repository_historian.retriever.models import (
     EvidenceItem,
+    Family,
     Interpreter,
     Lead,
     Note,
@@ -37,6 +39,8 @@ from git_repository_historian.retriever.signals import Gathered, gather
 from git_repository_historian.retriever.targets import resolve
 from git_repository_historian.store.models import CodeStatus, IndexState, Stage
 from git_repository_historian.store.sync import IndexOptions, Progress, open_updated
+
+EXPLAINING: Final = frozenset({Family.MESSAGE, Family.CONTENT, Family.STRUCTURE})
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,6 +125,10 @@ def retrieve(
     )
 
 
+def _explains(gathered: Gathered) -> bool:
+    return any(EXPLAINING.intersection(item.positions) for item in gathered.items)
+
+
 def read_evidence(
     gathered: Gathered,
     focus: Focus,
@@ -134,12 +142,14 @@ def read_evidence(
     done: list[EvidenceItem] = []
     missing: list[Lead] = []
     count = 0
+    least = settings.minimum_commits if _explains(gathered) else 0
     while True:
         requirements = check(
             gathered.expected, done, gathered.findings, state, settings.reason_words
         )
         stop: StopReason | None = None
-        if all(item.status is RequirementStatus.MET for item in requirements):
+        ended = count >= min(least, len(gathered.items)) or clock() >= deadline
+        if ended and all(item.status is RequirementStatus.MET for item in requirements):
             stop = StopReason.REQUIREMENTS_MET
         elif count >= len(gathered.items):
             stop = StopReason.CANDIDATES_RAN_OUT
@@ -149,7 +159,7 @@ def read_evidence(
             stop = StopReason.TIME_LIMIT
         if stop is not None:
             return Reading(
-                refine((*done, *gathered.items[count:])),
+                refine((*done, *gathered.items[count:]), settings.fusion_constant),
                 (*gathered.leads, *missing),
                 requirements,
                 stop,

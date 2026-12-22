@@ -29,8 +29,9 @@ def test_missing_file_gives_the_planned_defaults(
     assert settings.searched_targets == 5
     assert (settings.topic_files, settings.topic_commits) == (3, 2)
     assert settings.topic_commits_with_path == 1
-    assert settings.fusion_constant == 60
+    assert settings.fusion_constant == 20
     assert (settings.batch_commits, settings.maximum_commits) == (20, 100)
+    assert settings.minimum_commits == 40
     assert settings.maximum_seconds == 10.0
     assert "because" in settings.reason_words
 

@@ -6,6 +6,7 @@ from typing import Any, cast
 
 import pytest
 
+from git_repository_historian.analysers.models import OwnershipBasis
 from git_repository_historian.retriever.errors import QuestionError
 from git_repository_historian.retriever.models import Intent, QuestionPlan, Supplied
 from git_repository_historian.retriever.questions import (
@@ -45,7 +46,7 @@ def end(year: int, month: int = 1, number: int = 1) -> datetime:
         ("Why was the pool added?", (WHY,)),
         ("When did the timeout change?", (WHEN,)),
         ("What changed in the pool?", (WHEN,)),
-        ("Why was the pool removed?", (WHEN,)),
+        ("Why was the pool removed?", (WHEN, WHY)),
         ("Which commit introduced the pool?", (WHEN,)),
         ("Why was the pool introduced?", (WHY, WHEN)),
         ("How did the architecture evolve?", (GROWTH,)),
@@ -70,6 +71,85 @@ def test_intent_wording(question: str, intents: tuple[Intent, ...]) -> None:
     assert set(plan.words) <= {"pool", "timeout", "retry", "limit", "parsers", "close", "two"} | {
         "tightly"
     }
+
+
+@pytest.mark.parametrize(
+    ("question", "intents"),
+    [
+        ("Which other modules have to be updated if the parser moves?", (TOGETHER,)),
+        ("whenever we modify the scheduler, does anything else break", (TOGETHER,)),
+        ("Files that are edited in tandem with cache.py", (TOGETHER,)),
+        ("Is the lexer updated alongside the parser?", (TOGETHER,)),
+        ("What other tests should I run through after touching the scanner", (TOGETHER,)),
+        ("the scheduler and what tends to be in the same commits", (TOGETHER,)),
+        ("Who are the main contributors to the scheduler?", (WHO,)),
+        ("which developer would you go to for the parser", (WHO,)),
+        ("point of contact for the scanner?", (WHO,)),
+        ("Give me the history of the scheduler", (GROWTH,)),
+        ("walk me through the scheduler", (GROWTH,)),
+        ("how did the scheduler end up like this", (GROWTH,)),
+        ("What were the major changes to the scheduler?", (GROWTH,)),
+        ("Which release dropped the scheduler?", (WHEN,)),
+        ("how long ago was the scheduler deleted", (WHEN,)),
+        ("Was the scheduler ever reverted?", (WHEN,)),
+        ("what's the scheduler for", (WHY,)),
+        ("How come the scheduler retries?", (WHY,)),
+        ("What is the motivation for the scheduler", (WHY,)),
+        ("What does the scheduler do?", (WHY,)),
+        ("Reasoning behind the scheduler", (WHY,)),
+    ],
+)
+def test_other_ways_to_ask(question: str, intents: tuple[Intent, ...]) -> None:
+    plan = interpret(question)
+    assert (set(plan.intents), plan.assumed) == (set(intents), False)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Why does the pool own its sockets?",
+        "Why does the cache keep a list of its own?",
+        "Why is there a limit for users who retry?",
+    ],
+)
+def test_own_and_relative_who_are_not_ownership(question: str) -> None:
+    assert interpret(question).intents == (WHY,)
+
+
+@pytest.mark.parametrize(
+    ("question", "basis"),
+    [
+        ("Who knows pool.py best?", OwnershipBasis.WEIGHTED),
+        ("Who should review pool.py?", OwnershipBasis.WEIGHTED),
+        ("Who maintains pool.py?", OwnershipBasis.WEIGHTED),
+        ("Who wrote most of pool.py?", OwnershipBasis.ALL_TIME),
+        ("Who has made the most commits to pool.py in total?", OwnershipBasis.ALL_TIME),
+        ("Who contributed most to pool.py lately?", OwnershipBasis.RECENT),
+        ("who works on pool.py these days", OwnershipBasis.RECENT),
+        ("Why was pool.py written?", OwnershipBasis.WEIGHTED),
+    ],
+)
+def test_ownership_wording_chooses_the_ranking(question: str, basis: OwnershipBasis) -> None:
+    assert interpret(question).basis is basis
+
+
+@pytest.mark.parametrize(
+    ("question", "whole"),
+    [
+        ("Who contributed most overall?", True),
+        ("What are the biggest changes to this codebase?", True),
+        ("Who owns it?", False),
+        ("Who owns the scheduler in this project?", False),
+        ("Who owns pool.py in this repo?", False),
+    ],
+)
+def test_the_whole_repository_must_be_named(question: str, whole: bool) -> None:
+    assert interpret(question).whole is whole
+
+
+def test_vague_words_are_used_only_when_nothing_else_is_named() -> None:
+    assert interpret("Why was the new version scheduler added?").words == ("version", "scheduler")
+    assert interpret("Why is there a relationship?").words == ("relationship",)
 
 
 def test_no_intent_is_assumed_to_be_why_it_exists() -> None:
@@ -233,6 +313,8 @@ def test_other_interpreters_pass_the_same_checks() -> None:
         {"intents": ("why_exists",)},
         {"intents": [WHY]},
         {"assumed": 1},
+        {"basis": "weighted"},
+        {"whole": 1},
         {"supplied": frozenset({"path"})},
         {"paths": ("/etc/passwd",)},
         {"paths": ("a/../b",)},

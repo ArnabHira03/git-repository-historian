@@ -6,7 +6,13 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Protocol
 
-from git_repository_historian.analysers.models import Events, Ownership, Pairs, Partners
+from git_repository_historian.analysers.models import (
+    Events,
+    Ownership,
+    OwnershipBasis,
+    Pairs,
+    Partners,
+)
 from git_repository_historian.analysers.models import Note as HistoryNote
 from git_repository_historian.redaction.models import RedactedFileChange, RedactedHunk
 from git_repository_historian.store.models import IndexState, PathKey, Stamp, StoredCommit
@@ -38,6 +44,7 @@ class MatchKind(StrEnum):
     EXACT_FOLDER = "exact_folder"
     PATH_ENDING = "path_ending"
     CODE_NAME = "code_name"
+    TOPIC_FOLDER = "topic_folder"
     TOPIC = "topic"
 
 
@@ -110,6 +117,8 @@ class QuestionPlan:
     since: datetime | None = None
     until: datetime | None = None
     supplied: frozenset[Supplied] = frozenset()
+    basis: OwnershipBasis = OwnershipBasis.WEIGHTED
+    whole: bool = False
 
 
 class Interpreter(Protocol):
@@ -166,6 +175,7 @@ class EvidenceItem:
     unreadable: str | None = None
     move: Move | None = None
     patch: KeptPatch | None = None
+    strength: float = 0.0
 
     def __post_init__(self) -> None:
         verified = self.verification is Verification.VERIFIED

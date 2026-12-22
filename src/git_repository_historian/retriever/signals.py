@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Iterable, Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from itertools import chain, zip_longest
 from typing import Final
@@ -10,7 +10,7 @@ from typing import Final
 from git_repository_historian.analysers.cochange import pairs, partners
 from git_repository_historian.analysers.events import events
 from git_repository_historian.analysers.lineage import follow
-from git_repository_historian.analysers.models import Analyser, Event, Events, FileLineage
+from git_repository_historian.analysers.models import Analyser, Event, Events, FileLineage, Partner
 from git_repository_historian.analysers.ownership import ownership
 from git_repository_historian.analysers.settings import AnalyserSettings
 from git_repository_historian.retriever.fusion import best_positions, first_ranking, fused_score
@@ -50,7 +50,7 @@ from git_repository_historian.store.search import MAXIMUM_LIMIT
 FAMILIES: Final = {
     Intent.WHY_EXISTS: frozenset({Family.MESSAGE, Family.CONTENT}),
     Intent.WHEN_CHANGED: frozenset({Family.STRUCTURE, Family.MESSAGE, Family.CONTENT}),
-    Intent.EVOLUTION: frozenset({Family.STRUCTURE, Family.MESSAGE}),
+    Intent.EVOLUTION: frozenset({Family.STRUCTURE, Family.MESSAGE, Family.CONTENT}),
     Intent.CHANGES_TOGETHER: frozenset({Family.PARTNERS}),
     Intent.OWNERSHIP: frozenset[Family](),
 }
@@ -295,8 +295,8 @@ class _Recipes:
             if target.kind in (TargetKind.FILE, TargetKind.FOLDER):
                 self._area(target, scopes[0], found)
             else:
-                self._topic(target, found)
-        if not _NEEDS_FILES.isdisjoint(self._plan.intents):
+                self._topic(target, scopes, found)
+        if not _NEEDS_FILES.isdisjoint(self._plan.intents) or topical is not None:
             self._analyse(scopes, topical, found)
         if found.cut:
             found.notes.append(Note(NoteKind.SEARCH_CUT, SEARCH_LIMIT, target))
@@ -305,31 +305,36 @@ class _Recipes:
     def _topic_scopes(
         self, target: Target, found: _Signals
     ) -> tuple[tuple[_Scope, ...], frozenset[str]]:
-        if _NEEDS_FILES.isdisjoint(self._plan.intents):
-            return (), frozenset()
         chosen = topic_files(self._view, target, self._plan, self._settings, self._analysers)
         found.notes.extend(chosen.notes)
         if not chosen.files:
             found.findings.append(Findings(target))
         return tuple(_Scope(item.path, None, item) for item in chosen.files), chosen.commits
 
-    def _topic(self, target: Target, found: _Signals) -> None:
+    def _topic(self, target: Target, scopes: tuple[_Scope, ...], found: _Signals) -> None:
         chosen = tiers(target.text or "", words=by_words(target, self._plan), any_word=True)
-        messages: list[str] = []
-        code: list[str] = []
-        matched: list[tuple[Search, ...]] = []
+        exact = [tier for tier in chosen if not tier[0].any_word]
+        used = tuple(chain.from_iterable(chosen))
         for tier in chosen:
-            if (messages or code) and tier[0].any_word:
-                break
-            matched.append(tier)
-            for search in tier:
-                messages.extend(self._messages(search, found))
-                code.extend(self._code(search, found))
-        used = tuple(chain.from_iterable(matched))
-        if Family.MESSAGE in self._families:
-            found.add(Family.MESSAGE, messages)
+            messages = [commit for search in tier for commit in self._messages(search, found)]
+            code = [commit for search in tier for commit in self._code(search, found)]
+            if Family.MESSAGE in self._families:
+                found.add(Family.MESSAGE, messages)
+            if Family.CONTENT in self._families:
+                found.add(Family.CONTENT, code)
+        files = follow(self._view, [scope.path for scope in scopes if scope.path is not None])
+        if files and by_words(target, self._plan):
+            held = frozenset(chain.from_iterable(item.names for item in files))
+            near = frozenset(self._focused(Selection(paths=held), None))
+            for messages, code in self._narrowed(near, held):
+                found.add(Family.MESSAGE, messages[:SEARCH_LIMIT])
+                found.add(Family.CONTENT, code[:SEARCH_LIMIT])
+        if target.kind is TargetKind.NAME:
+            about = frozenset(chain.from_iterable(chain.from_iterable(found.rankings.values())))
+            for messages, code in self._narrowed(about, None, names=False):
+                found.add(Family.MESSAGE, messages[:SEARCH_LIMIT])
+                found.add(Family.CONTENT, code[:SEARCH_LIMIT])
         if Family.CONTENT in self._families:
-            found.add(Family.CONTENT, code)
             keys = {key for search in used for key in self._view.matching_paths(search).items}
             if keys:
                 focused = self._focused(Selection(paths=frozenset(keys)), None)
@@ -343,10 +348,10 @@ class _Recipes:
             )
             found.leads.extend(item.commit for item in led.items)
             found.leads.extend(item.commit for item in coded.items)
-        introduced = self._edge(matched, CodeSide.ADDED, SearchOrder.OLDEST)
+        introduced = self._edge(exact, CodeSide.ADDED, SearchOrder.OLDEST)
         self._introduction(target, introduced, found)
         if Intent.WHEN_CHANGED in self._plan.intents:
-            removed = self._edge(matched, CodeSide.DELETED, SearchOrder.NEWEST)
+            removed = self._edge(exact, CodeSide.DELETED, SearchOrder.NEWEST)
             found.add(Family.STRUCTURE, (*_present(introduced), *_present(removed)))
 
     def _area(self, target: Target, scope: _Scope, found: _Signals) -> None:
@@ -358,13 +363,17 @@ class _Recipes:
             selection = Selection(folders=frozenset({scope.folder or ""}))
         touching = self._focused(selection, lineage)
         inside = frozenset(touching)
-        messages, code = self._narrowed(inside)
-        if Family.MESSAGE in self._families:
-            messages.extend(self._naming(target, inside))
-            found.add(Family.MESSAGE, messages[:SEARCH_LIMIT])
-        if Family.CONTENT in self._families:
-            if code:
+        for messages, code in self._narrowed(
+            inside, None if lineage is None else frozenset(lineage.names)
+        ):
+            if Family.MESSAGE in self._families:
+                found.add(Family.MESSAGE, messages[:SEARCH_LIMIT])
+            if Family.CONTENT in self._families:
                 found.add(Family.CONTENT, code[:SEARCH_LIMIT])
+        if Family.MESSAGE in self._families:
+            named = tuple(dict.fromkeys(self._naming(target, inside)))
+            found.add(Family.MESSAGE, named[:SEARCH_LIMIT])
+        if Family.CONTENT in self._families:
             found.add(Family.CONTENT, touching[:SEARCH_LIMIT])
             found.cut = found.cut or len(touching) > SEARCH_LIMIT
         elsewhere = Selection(
@@ -464,10 +473,20 @@ class _Recipes:
 
     def _findings(self, scope: _Scope, timeline: Events | None, found: _Signals) -> None:
         target = found.target
-        if target is None:
-            found.findings.append(Findings(None, events=timeline))
-            return
         owned = shared = paired = None
+        if target is None:
+            if self._plan.whole and Intent.OWNERSHIP in self._plan.intents:
+                owned = ownership(
+                    self._view,
+                    self._analysers,
+                    whole=True,
+                    since=self._since,
+                    until=self._until,
+                    basis=self._plan.basis,
+                )
+                found.expected.append(Expected(Intent.OWNERSHIP, RequirementKind.OWNERSHIP_RESULT))
+            found.findings.append(Findings(None, ownership=owned, events=timeline))
+            return
         if Intent.OWNERSHIP in self._plan.intents:
             owned = ownership(
                 self._view,
@@ -476,6 +495,7 @@ class _Recipes:
                 folder=scope.folder,
                 since=self._since,
                 until=self._until,
+                basis=self._plan.basis,
             )
             found.expected.append(
                 Expected(Intent.OWNERSHIP, RequirementKind.OWNERSHIP_RESULT, target, scope.path)
@@ -489,6 +509,7 @@ class _Recipes:
                 since=self._since,
                 until=self._until,
             )
+            shared = replace(shared, partners=tuple(sorted(shared.partners, key=_most_shared)))
             backing = [item.shared_commits for item in shared.partners[:LISTED_PARTNERS]]
             if scope.folder is not None:
                 paired = pairs(
@@ -536,21 +557,29 @@ class _Recipes:
         found.cut = found.cut or result.cut
         return [item.commit for item in result.items]
 
-    def _narrowed(self, inside: frozenset[str]) -> tuple[list[str], list[str]]:
+    def _narrowed(
+        self, inside: frozenset[str], held: frozenset[PathKey] | None, *, names: bool = True
+    ) -> Iterator[tuple[list[str], list[str]]]:
         plan = self._plan
-        texts = [(text, False) for text in (*plan.names, *plan.phrases)]
+        texts = [(text, False) for text in (*plan.names, *plan.phrases) if names]
         if plan.words:
             texts.append((" ".join(plan.words), True))
-        messages: list[str] = []
-        code: list[str] = []
         for text, words in texts:
-            for search in chain.from_iterable(tiers(text, words=words, any_word=True)):
-                messages.extend(self._inside(search, inside))
-                matches = self._view.matching_code(
-                    search, since=self._since, until=self._until, limit=MAXIMUM_LIMIT
-                )
-                code.extend(item.commit for item in matches.items if item.commit in inside)
-        return list(dict.fromkeys(messages)), list(dict.fromkeys(code))
+            for tier in tiers(text, words=words, any_word=True):
+                messages: list[str] = []
+                code: list[str] = []
+                for search in tier:
+                    messages.extend(self._inside(search, inside))
+                    matches = self._view.matching_code(
+                        search, since=self._since, until=self._until, limit=MAXIMUM_LIMIT
+                    )
+                    code.extend(
+                        item.commit
+                        for item in matches.items
+                        if item.commit in inside
+                        and (held is None or item.new_path in held or item.old_path in held)
+                    )
+                yield list(dict.fromkeys(messages)), list(dict.fromkeys(code))
 
     def _naming(self, target: Target, inside: frozenset[str]) -> Iterator[str]:
         text = target.text if target.path is None else target.path.text
@@ -623,6 +652,12 @@ class _Recipes:
                 ordered = sorted(dated, key=lambda commit: (dated[commit], commit))
                 return ordered[0 if order is SearchOrder.OLDEST else -1]
         return None
+
+
+def _most_shared(partner: Partner) -> tuple[int, float, str, str]:
+    path = partner.path
+    counted = partner.shared
+    return -counted.unweighted, -counted.weighted, path.text or "", path.fingerprint or ""
 
 
 def _present(commit: str | None) -> tuple[str, ...]:

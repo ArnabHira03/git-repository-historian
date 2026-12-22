@@ -94,21 +94,37 @@ def changes(repo: TestRepo, count: int, message: str = "Change") -> list[str]:
 def test_stops_after_the_first_batch_when_all_is_met(repo: TestRepo, run: Run) -> None:
     first = changes(repo, 8)[0]
     reason = repo.commit_file("engine.py", "y\n", "Keep it because of tests")
-    found, source = run("Why does engine.py exist?", batch_commits=3)
+    found, source = run("Why does engine.py exist?", batch_commits=3, minimum_commits=0)
     assert found.stop is StopReason.REQUIREMENTS_MET
     assert (source.batches, found.commits_read, read_count(found)) == ([3], 3, 3)
     assert source.closed == 1
-    assert {item.stored.commit.sha for item in found.items[:2]} == {first, reason}
+    assert {item.stored.commit.sha for item in found.items[:3]} >= {first, reason}
     assert all(item.verification is Verification.NOT_READ for item in found.items[3:])
     assert len(found.items) == 9
 
 
-def test_reads_a_second_batch_only_when_needed(repo: TestRepo, run: Run) -> None:
+def test_reads_more_batches_only_when_needed(repo: TestRepo, run: Run) -> None:
     changes(repo, 4)
     repo.commit_file("engine.py", "y\n", "Keep it because of tests")
-    found, source = run("Why does engine.py exist?", batch_commits=1)
+    found, source = run("Why does engine.py exist?", batch_commits=1, minimum_commits=0)
     assert found.stop is StopReason.REQUIREMENTS_MET
-    assert source.batches == [1, 1]
+    assert source.batches == [1, 1, 1]
+
+
+def test_reads_the_minimum_even_when_all_is_met(repo: TestRepo, run: Run) -> None:
+    changes(repo, 8)
+    repo.commit_file("engine.py", "y\n", "Keep it because of tests")
+    found, source = run("Why does engine.py exist?", batch_commits=3, minimum_commits=5)
+    assert found.stop is StopReason.REQUIREMENTS_MET
+    assert source.batches == [3, 3]
+    every, _ = run("Why does engine.py exist?", batch_commits=3, minimum_commits=50)
+    assert (every.stop, every.commits_read) == (StopReason.REQUIREMENTS_MET, 9)
+
+
+def test_ownership_alone_needs_no_minimum(repo: TestRepo, run: Run) -> None:
+    changes(repo, 3)
+    found, source = run("Who owns engine.py?")
+    assert (found.stop, source.batches) == (StopReason.REQUIREMENTS_MET, [])
 
 
 def test_stops_when_candidates_run_out(repo: TestRepo, run: Run) -> None:
@@ -175,7 +191,7 @@ def test_every_intent_is_reported(repo: TestRepo, run: Run) -> None:
     changes(repo, 4)
     found, _ = run("Who owns the repository and how has the architecture evolved?")
     reported = {item.intent: item.status for item in found.requirements}
-    assert reported[Intent.OWNERSHIP] is RequirementStatus.NOT_MET
+    assert reported[Intent.OWNERSHIP] is RequirementStatus.MET
     assert reported[Intent.EVOLUTION] is RequirementStatus.MET
 
 
