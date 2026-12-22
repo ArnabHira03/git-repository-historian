@@ -12,6 +12,7 @@ from rich.markup import escape
 from rich.table import Table
 
 from git_repository_historian.analyse_command import analyse_app
+from git_repository_historian.evidence_command import evidence_command
 from git_repository_historian.models import (
     BaselineResult,
     Certainty,
@@ -70,6 +71,9 @@ OUTDATED_TEXTS = {
 
 app = typer.Typer(add_completion=False, no_args_is_help=True)
 app.add_typer(analyse_app, name="analyse")
+app.command("evidence", help="Find and check the commits that bear on a question.")(
+    evidence_command
+)
 
 
 @app.callback()
