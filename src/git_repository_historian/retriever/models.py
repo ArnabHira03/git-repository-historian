@@ -152,6 +152,7 @@ class KeptFile:
 class KeptPatch:
     files: tuple[KeptFile, ...]
     other_files: int
+    complete: bool = True
 
 
 @dataclass(frozen=True, slots=True)
