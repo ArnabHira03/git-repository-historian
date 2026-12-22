@@ -66,6 +66,13 @@ EVENTS: Final = {
 }
 TOP_EVENTS: Final = {Intent.WHEN_CHANGED: 3, Intent.EVOLUTION: 10}
 TOP_PARTNERS: Final = 3
+REQUIREMENTS: Final = {
+    Intent.WHY_EXISTS: (RequirementKind.INTRODUCTION, RequirementKind.REASON),
+    Intent.WHEN_CHANGED: (RequirementKind.TOP_EVENTS,),
+    Intent.EVOLUTION: (RequirementKind.STRUCTURE_EVENTS,),
+    Intent.CHANGES_TOGETHER: (RequirementKind.SHARED_COMMITS,),
+    Intent.OWNERSHIP: (RequirementKind.OWNERSHIP_RESULT,),
+}
 SHARED_COMMITS: Final = 2
 LISTED_PARTNERS: Final = 10
 EXPLANATIONS: Final = 3
@@ -169,9 +176,44 @@ def gather(
         first_ranking(items),
         tuple(leads[:MAXIMUM_LEADS]),
         tuple(chain.from_iterable(item.findings for item in signals)),
-        tuple(chain.from_iterable(item.expected for item in signals)),
+        (
+            *chain.from_iterable(item.expected for item in signals),
+            *_not_covered(plan, resolution, signals),
+        ),
         tuple(chain.from_iterable(item.notes for item in signals)),
     )
+
+
+def _not_covered(
+    plan: QuestionPlan, resolution: Resolution, signals: list[_Signals]
+) -> Iterator[Expected]:
+    if not signals:
+        named = resolution.required_commits
+        for intent in plan.intents:
+            if intent is Intent.WHY_EXISTS:
+                yield Expected(intent, RequirementKind.REASON, groups=(named,), required=named)
+            elif intent in EVENTS:
+                (kind,) = REQUIREMENTS[intent]
+                yield Expected(
+                    intent,
+                    kind,
+                    groups=tuple((commit,) for commit in named),
+                    required=named,
+                    asked=len(named),
+                )
+            else:
+                yield from _impossible(intent, None)
+        return
+    for item in signals:
+        covered = {need.intent for need in item.expected}
+        for intent in plan.intents:
+            if intent not in covered:
+                yield from _impossible(intent, item.target)
+
+
+def _impossible(intent: Intent, target: Target | None) -> Iterator[Expected]:
+    for kind in REQUIREMENTS[intent]:
+        yield Expected(intent, kind, target, possible=False)
 
 
 def _add_explanations(
@@ -386,6 +428,7 @@ class _Recipes:
                     found.target,
                     groups=tuple(item.commits for item in chosen),
                     required=tuple(item.commit for item in chosen),
+                    asked=TOP_EVENTS[intent],
                 )
             )
             listed = {item.commit for item in ordered}
@@ -478,6 +521,7 @@ class _Recipes:
                         for commit in commits[:SHARED_COMMITS]
                     )
                 ),
+                asked=TOP_PARTNERS,
             )
         )
         found.add(Family.PARTNERS, tuple(_interleaved(focused))[:SEARCH_LIMIT])

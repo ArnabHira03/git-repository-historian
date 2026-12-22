@@ -213,6 +213,8 @@ class Expected:
     groups: tuple[tuple[str, ...], ...] = ()
     each: int = 1
     required: tuple[str, ...] = ()
+    asked: int = 1
+    possible: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -222,7 +224,9 @@ class Requirement:
     status: RequirementStatus
     target: Target | None = None
     needed: int = 1
+    available: int = 0
     found: int = 0
+    file: PathKey | None = None
     commits: tuple[str, ...] = ()
     reason_words: tuple[str, ...] = ()
 
