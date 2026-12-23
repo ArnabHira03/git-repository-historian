@@ -84,6 +84,22 @@ def test_a_misspelt_name_is_not_found(repo: TestRepo, ask: Ask) -> None:
     assert found.not_found.commits_searched == 3
 
 
+def test_contributors_without_a_target_cover_the_whole_repository(repo: TestRepo, ask: Ask) -> None:
+    history(repo)
+    found = ask("Who contributed the most?")
+    assert (found.outcome, found.searched, found.notes) == (Outcome.RETRIEVED, (), ())
+    assert [(item.kind, item.status) for item in found.requirements] == [
+        (RequirementKind.OWNERSHIP_RESULT, RequirementStatus.MET)
+    ]
+
+
+def test_when_introduced_is_met_by_the_introducing_commit(repo: TestRepo, ask: Ask) -> None:
+    first, _ = history(repo)
+    found = ask("When was engine.py introduced?")
+    (need,) = [item for item in found.requirements if item.kind is RequirementKind.INTRODUCTION]
+    assert (need.status, need.commits) == (RequirementStatus.MET, (first,))
+
+
 def test_ownership_needs_a_target(repo: TestRepo, ask: Ask) -> None:
     history(repo)
     found = ask("Who has the most history?")

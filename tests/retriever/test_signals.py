@@ -15,6 +15,7 @@ from git_repository_historian.retriever.models import (
     EvidenceItem,
     Expected,
     Family,
+    Intent,
     NoteKind,
     RequirementKind,
     Target,
@@ -105,6 +106,55 @@ def test_why_a_name_exists(repo: TestRepo, ask: Ask) -> None:
     assert expected(found, RequirementKind.INTRODUCTION).required == (first,)
     assert expected(found, RequirementKind.REASON).required == (reason,)
     assert set(one(found, reason).positions) == {Family.MESSAGE}
+
+
+@pytest.mark.parametrize(
+    "question", ["When was max_retries introduced?", "When was b.py added?", "When was lib/ added?"]
+)
+def test_when_introduced_needs_the_introducing_commit(
+    repo: TestRepo, ask: Ask, question: str
+) -> None:
+    repo.commit_file("a.py", "x = 1\n", "Start")
+    first = repo.commit_file("lib/b.py", "max_retries = 1\n", "Tune")
+    repo.commit_file("lib/b.py", BODY + "max_retries = 2\n", "Rewrite")
+    found = ask(question)
+    need = expected(found, RequirementKind.INTRODUCTION)
+    assert (need.intent, need.required) == (Intent.WHEN_CHANGED, (first,))
+    assert first in required(found)
+    assert expected(found, RequirementKind.TOP_EVENTS).possible
+
+
+def test_when_introduced_without_files_still_reports_missing_events(
+    repo: TestRepo, ask: Ask
+) -> None:
+    repo.commit_file("a.py", "x\n", "Mention zebra")
+    found = ask("When was zebra introduced?")
+    assert expected(found, RequirementKind.INTRODUCTION).required == ()
+    assert not expected(found, RequirementKind.TOP_EVENTS).possible
+
+
+def test_when_introduced_without_a_target_cannot_be_met(repo: TestRepo, ask: Ask) -> None:
+    repo.commit_file("a.py", "x\n", "Start")
+    need = expected(ask("When was it introduced?"), RequirementKind.INTRODUCTION)
+    assert (need.intent, need.possible) == (Intent.WHEN_CHANGED, False)
+
+
+@pytest.mark.parametrize(
+    ("question", "kinds"),
+    [
+        ("When did a.py change?", {RequirementKind.TOP_EVENTS}),
+        (
+            "Why was a.py introduced?",
+            {RequirementKind.INTRODUCTION, RequirementKind.REASON, RequirementKind.TOP_EVENTS},
+        ),
+    ],
+)
+def test_the_introduction_is_required_once_and_only_when_asked(
+    repo: TestRepo, ask: Ask, question: str, kinds: set[RequirementKind]
+) -> None:
+    repo.commit_file("a.py", "x\n", "Start")
+    found = [item.kind for item in ask(question).expected]
+    assert (set(found), len(found)) == (kinds, len(kinds))
 
 
 def test_a_folder_starts_with_its_first_commit(repo: TestRepo, ask: Ask) -> None:

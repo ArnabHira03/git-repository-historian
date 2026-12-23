@@ -137,6 +137,15 @@ def test_ownership_wording_chooses_the_ranking(question: str, basis: OwnershipBa
     ("question", "whole"),
     [
         ("Who contributed most overall?", True),
+        ("Who contributed the most?", True),
+        ("Who contributed the most in 2019?", True),
+        ("Who are the main contributors?", True),
+        ("Who made the largest contribution?", True),
+        ("Who has the most commits?", True),
+        ("Who contributed most to it?", False),
+        ("Who contributed most to the scheduler?", False),
+        ("Who contributed most to pool.py?", False),
+        ("Who contributed abc1234?", False),
         ("What are the biggest changes to this codebase?", True),
         ("Who owns it?", False),
         ("Who owns the scheduler in this project?", False),
@@ -145,6 +154,41 @@ def test_ownership_wording_chooses_the_ranking(question: str, basis: OwnershipBa
 )
 def test_the_whole_repository_must_be_named(question: str, whole: bool) -> None:
     assert interpret(question).whole is whole
+
+
+@pytest.mark.parametrize(
+    "question", ["Who contributed the most?", "Who contributed most to it?", "Who contributes?"]
+)
+def test_contribution_wording_is_not_a_topic(question: str) -> None:
+    plan = interpret(question)
+    assert (plan.intents, plan.words) == ((WHO,), ())
+
+
+def test_contribution_wording_keeps_the_topic() -> None:
+    assert interpret("Who contributed most to the scheduler?").words == ("scheduler",)
+
+
+@pytest.mark.parametrize(
+    ("question", "introduction"),
+    [
+        ("When was the pool introduced?", True),
+        ("When was send() first added?", True),
+        ("the pool, when was that added", True),
+        ("When did the pool arrive?", True),
+        ("How long ago was pool.py created?", True),
+        ("Which commit introduced the pool?", True),
+        ("What introduced the pool?", True),
+        ("Who introduced the pool?", True),
+        ("When was the pool removed?", False),
+        ("When did the timeout change?", False),
+        ("When was the pool re-introduced?", False),
+        ("What changed when the pool was added?", False),
+        ("Who created the pool?", False),
+        ("Why does the pool exist?", False),
+    ],
+)
+def test_asking_when_something_was_introduced(question: str, introduction: bool) -> None:
+    assert interpret(question).introduction is introduction
 
 
 def test_vague_words_are_used_only_when_nothing_else_is_named() -> None:
@@ -315,6 +359,7 @@ def test_other_interpreters_pass_the_same_checks() -> None:
         {"assumed": 1},
         {"basis": "weighted"},
         {"whole": 1},
+        {"introduction": 1},
         {"supplied": frozenset({"path"})},
         {"paths": ("/etc/passwd",)},
         {"paths": ("a/../b",)},

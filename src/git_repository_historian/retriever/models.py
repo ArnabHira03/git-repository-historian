@@ -119,6 +119,7 @@ class QuestionPlan:
     supplied: frozenset[Supplied] = frozenset()
     basis: OwnershipBasis = OwnershipBasis.WEIGHTED
     whole: bool = False
+    introduction: bool = False
 
 
 class Interpreter(Protocol):
