@@ -31,7 +31,6 @@ from git_repository_historian.analysers.ownership import ownership
 from git_repository_historian.analysers.settings import load_settings
 from git_repository_historian.command_common import (
     DEFAULT_LIMIT,
-    NOTE_TEXTS,
     AllowOption,
     JsonOption,
     LimitOption,
@@ -43,9 +42,7 @@ from git_repository_historian.command_common import (
     day_text,
     guarded,
     parse_date,
-    path_text,
     percent_text,
-    person_text,
     print_json,
     short_commit,
     show_hidden_rows,
@@ -53,6 +50,7 @@ from git_repository_historian.command_common import (
 from git_repository_historian.store.aggregates import ReadView
 from git_repository_historian.store.models import PathKey, Visibility
 from git_repository_historian.store.sync import IndexOptions, open_updated
+from git_repository_historian.wording import NOTE_TEXTS, path_text, person_text
 
 REACHABLE: Final = frozenset({Visibility.REACHABLE})
 EVERY_VISIBILITY: Final = frozenset(Visibility)

@@ -2,11 +2,13 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
 from enum import StrEnum
 from typing import Any
 
 from git_repository_historian.llm.errors import Failure
+from git_repository_historian.retriever.models import Intent, Outcome, Target
+from git_repository_historian.store.models import PathKey
 
 
 @dataclass(frozen=True, slots=True)
@@ -143,3 +145,59 @@ class Explanation:
             raise ValueError("a problem is given exactly when the model failed")
         if self.writing is not Writing.WRITTEN and self.content != Checked():
             raise ValueError("only a written explanation has content")
+
+
+class CitationStatus(StrEnum):
+    NOT_CHECKED = "not_checked"
+
+
+@dataclass(frozen=True, slots=True)
+class Section:
+    intent: Intent
+    statements: tuple[Claim, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class AnswerCommit:
+    label: str
+    sha: str
+    date: date
+    subject: str = field(repr=False)
+    cited: bool
+
+
+@dataclass(frozen=True, slots=True)
+class Answer:
+    question: str = field(repr=False)
+    outcome: Outcome
+    intents: tuple[Intent, ...]
+    assumed: bool
+    since: datetime | None
+    until: datetime | None
+    searched: tuple[Target, ...]
+    commits_searched: int
+    message: str | None = field(default=None, repr=False)
+    similar: tuple[PathKey, ...] = ()
+    writing: Writing | None = None
+    facts: tuple[Claim, ...] = ()
+    reasons: tuple[Quote, ...] = ()
+    inferences: tuple[Claim, ...] = ()
+    no_reason_found: bool = False
+    sections: tuple[Section, ...] = ()
+    missing: tuple[str, ...] = field(default=(), repr=False)
+    notes: tuple[str, ...] = field(default=(), repr=False)
+    commits: tuple[AnswerCommit, ...] = ()
+    use: ModelUse | None = None
+    problem: ModelProblem | None = None
+    removed: int = 0
+    retried: bool = False
+    citations: CitationStatus = CitationStatus.NOT_CHECKED
+
+    def __post_init__(self) -> None:
+        if (self.outcome is Outcome.RETRIEVED) is not (self.message is None):
+            raise ValueError("a fixed reply is given exactly when nothing was retrieved")
+        claims = (*self.facts, *self.inferences, *(s for x in self.sections for s in x.statements))
+        cited = {commit for claim in claims for commit in claim.commits}
+        cited.update(quote.commit for quote in self.reasons)
+        if cited != {commit.sha for commit in self.commits if commit.cited}:
+            raise ValueError("the cited commits are listed exactly")

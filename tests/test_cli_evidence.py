@@ -9,14 +9,7 @@ import pytest
 from typer.testing import CliRunner
 
 from git_repository_historian import cli, evidence_command
-from git_repository_historian.evidence_command import (
-    INTENT_TEXTS,
-    REQUIREMENT_TEXTS,
-    RETRIEVER_NOTE_TEXTS,
-    STOP_TEXTS,
-    note_text,
-    target_text,
-)
+from git_repository_historian.evidence_command import STOP_TEXTS
 from git_repository_historian.retriever.models import (
     Intent,
     Note,
@@ -27,6 +20,13 @@ from git_repository_historian.retriever.models import (
     TargetKind,
 )
 from git_repository_historian.store.models import PathKey
+from git_repository_historian.wording import (
+    INTENT_TEXTS,
+    REQUIREMENT_TEXTS,
+    RETRIEVER_NOTE_TEXTS,
+    note_text,
+    target_text,
+)
 from tests.conftest import TestRepo
 from tests.redaction.test_wrapper import token
 
