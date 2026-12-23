@@ -56,9 +56,15 @@ Answer only what is asked. Leave out commits that do not matter to the question.
 anything you know about the project from elsewhere. Never write a label that is not in the evidence.
 """
 
+RETRY_NOTE: Final = (
+    "Your last reply could not be used. Reply again in the required form and keep it short. "
+    "Give every fact and inference at least one commit label from the evidence above. "
+    "Put causes and purposes only in inferences, never in facts."
+)
+
 _PIECE: Final = re.compile(r"[A-Za-z]+|[^\S\n]+|[^A-Za-z\s]")
 
-Labels = Annotated[list[str], Field(min_length=1, max_length=6)]
+Labels = Annotated[list[str], Field(json_schema_extra={"minItems": 1, "maxItems": 6})]
 
 
 class Statement(BaseModel):
@@ -71,9 +77,9 @@ class Statement(BaseModel):
 class ReplyForm(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    facts: Annotated[list[Statement], Field(max_length=8)]
-    reasons: Annotated[list[str], Field(max_length=5)]
-    inferences: Annotated[list[Statement], Field(max_length=4)]
+    facts: Annotated[list[Statement], Field(json_schema_extra={"maxItems": 8})]
+    reasons: Annotated[list[str], Field(json_schema_extra={"maxItems": 5})]
+    inferences: Annotated[list[Statement], Field(json_schema_extra={"maxItems": 4})]
     no_reason_found: bool
 
 
@@ -82,17 +88,17 @@ def model_intents(retrieval: Retrieval) -> tuple[Intent, ...]:
 
 
 def room(retrieval: Retrieval, settings: AnswererSettings, context: int) -> int:
-    around = _join((*_opening(retrieval), *_closing(len(retrieval.items))))
+    around = _join((*_opening(retrieval), *_closing(len(retrieval.items), retry=True)))
     used = tokens(INSTRUCTION) + tokens(around) + settings.reply_tokens + CHAT_TOKENS
     return max(0, min(settings.evidence_tokens, context - used))
 
 
-def build(retrieval: Retrieval, selection: Selection) -> Prompt:
+def build(retrieval: Retrieval, selection: Selection, *, retry: bool = False) -> Prompt:
     text = _join(
         (
             *_opening(retrieval),
             *(line for commit in selection.commits for line in commit_lines(commit)),
-            *_closing(selection.commits_left_out),
+            *_closing(selection.commits_left_out, retry=retry),
         )
     )
     return Prompt(
@@ -108,7 +114,7 @@ def commit_lines(commit: EvidenceCommit) -> Iterator[str]:
     yield f"commit {commit.label}, {commit.date.isoformat()}"
     if commit.files:
         more = f" ({commit.more_files} more not listed)" if commit.more_files else ""
-        yield f"files{more} | {', '.join(map(_shown, commit.files))}"
+        yield f"files{more} | {', '.join(map(one_line, commit.files))}"
     if commit.event_names:
         yield f"events: {', '.join(commit.event_names)}"
     if not commit.complete:
@@ -123,15 +129,15 @@ def commit_lines(commit: EvidenceCommit) -> Iterator[str]:
 
 
 def event_line(event: HistoryEvent) -> str:
-    return f"{event.name} | {_shown(event.text)}"
+    return f"{event.name} | {one_line(event.text)}"
 
 
 def sentence_line(label: str, sentence: Sentence) -> str:
-    return f"{label}.{sentence.number} | {_shown(sentence.text)}"
+    return f"{label}.{sentence.number} | {one_line(sentence.text)}"
 
 
 def change_lines(change: Excerpt) -> Iterator[str]:
-    yield f"change in | {_shown(change.path)}"
+    yield f"change in | {one_line(change.path)}"
     for line in change.lines:
         yield f"| {_safe(line).rstrip()}"
 
@@ -168,27 +174,30 @@ def _piece_tokens(piece: str) -> int:
 
 
 def _opening(retrieval: Retrieval) -> Iterator[str]:
-    yield f"Question: {_shown(retrieval.question)}"
+    yield f"Question: {one_line(retrieval.question)}"
     yield f"Parts to answer: {'; '.join(INTENTS[item] for item in model_intents(retrieval))}"
     for candidate in retrieval.searched:
         target = candidate.target
         text = target.text if target.path is None else target.path.text
-        yield f"about the {target.kind.value} | {_shown(text or MARKER)}"
+        yield f"about the {target.kind.value} | {one_line(text or MARKER)}"
     yield ""
     yield "Evidence, oldest commit first:"
 
 
-def _closing(commits_left_out: int) -> Iterator[str]:
+def _closing(commits_left_out: int, *, retry: bool) -> Iterator[str]:
     if commits_left_out:
         yield ""
         yield f"other matching commits left out: {commits_left_out}"
+    if retry:
+        yield ""
+        yield RETRY_NOTE
 
 
 def _join(lines: Iterable[str]) -> str:
     return "\n".join(lines)
 
 
-def _shown(text: str) -> str:
+def one_line(text: str) -> str:
     return " ".join(_safe(text).split())
 
 

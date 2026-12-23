@@ -9,6 +9,7 @@ from pydantic import ValidationError
 
 from git_repository_historian.answerer.prompt import (
     INSTRUCTION,
+    RETRY_NOTE,
     ReplyForm,
     build,
     room,
@@ -119,7 +120,7 @@ def test_prompt_and_reply_fit_the_context(repo: TestRepo, ask: Ask, context: int
         code = "".join(f"value_{number}_{line} = {line}\n" for line in range(9))
         repo.commit_file("engine.py", code, f"Set engine speed {number} because of load")
     found = ask(WHY)
-    prompt = build(found, select(found, SETTINGS, room(found, SETTINGS, context)))
+    prompt = build(found, select(found, SETTINGS, room(found, SETTINGS, context)), retry=True)
     assert prompt.tokens + SETTINGS.reply_tokens <= context
 
 
@@ -138,6 +139,15 @@ def test_token_estimates_stay_on_the_safe_side(text: str, least: int) -> None:
     assert tokens(text) >= least
 
 
+def test_a_retry_only_adds_a_note(repo: TestRepo, ask: Ask) -> None:
+    repo.commit_file("engine.py", "x = 1\n", "Add it")
+    found = ask(WHY)
+    chosen = select(found, SETTINGS, 2500)
+    first, second = build(found, chosen), build(found, chosen, retry=True)
+    assert second.text == f"{first.text}\n\n{RETRY_NOTE}"
+    assert second.instruction == first.instruction
+
+
 def test_token_estimates_add_up_by_line() -> None:
     lines = ["def run():", "    return 1", "", "x"]
     assert tokens("\n".join(lines)) == sum(map(tokens, lines))
@@ -150,7 +160,7 @@ def test_the_reply_form_is_strict() -> None:
     for bad in (
         {**good, "extra": 1},
         {**good, "no_reason_found": "no"},
-        {**good, "facts": [{"text": "It was added.", "commits": []}]},
+        {**good, "facts": [{"text": "It was added."}]},
         {key: value for key, value in good.items() if key != "reasons"},
     ):
         with pytest.raises(ValidationError):

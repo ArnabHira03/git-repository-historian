@@ -3,7 +3,10 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date
+from enum import StrEnum
 from typing import Any
+
+from git_repository_historian.llm.errors import Failure
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,3 +73,73 @@ class Prompt:
     text: str = field(repr=False)
     schema: Mapping[str, Any] = field(repr=False)
     tokens: int
+
+
+class Writing(StrEnum):
+    WRITTEN = "written"
+    NO_EVIDENCE = "no_evidence"
+    NO_MODEL = "no_model"
+    NO_ROOM = "no_room"
+    MODEL_FAILED = "model_failed"
+    UNUSABLE = "unusable"
+
+
+@dataclass(frozen=True, slots=True)
+class Claim:
+    text: str = field(repr=False)
+    commits: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class Quote:
+    text: str = field(repr=False)
+    commit: str
+    number: int
+
+
+@dataclass(frozen=True, slots=True)
+class Checked:
+    facts: tuple[Claim, ...] = ()
+    reasons: tuple[Quote, ...] = ()
+    inferences: tuple[Claim, ...] = ()
+    no_reason_found: bool = False
+    removed: int = 0
+
+    @property
+    def usable(self) -> bool:
+        if self.facts or self.reasons or self.inferences:
+            return True
+        return self.no_reason_found and not self.removed
+
+
+@dataclass(frozen=True, slots=True)
+class ModelUse:
+    model: str
+    input_tokens: int
+    output_tokens: int
+    estimated_tokens: int
+    seconds: float
+
+
+@dataclass(frozen=True, slots=True)
+class ModelProblem:
+    failure: Failure
+    message: str
+    command: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Explanation:
+    writing: Writing
+    selection: Selection
+    content: Checked = Checked()
+    removed: int = 0
+    retried: bool = False
+    use: ModelUse | None = None
+    problem: ModelProblem | None = None
+
+    def __post_init__(self) -> None:
+        if (self.writing is Writing.MODEL_FAILED) is not (self.problem is not None):
+            raise ValueError("a problem is given exactly when the model failed")
+        if self.writing is not Writing.WRITTEN and self.content != Checked():
+            raise ValueError("only a written explanation has content")
