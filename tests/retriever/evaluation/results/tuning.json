@@ -1,0 +1,2546 @@
+{
+ "part": "tuning",
+ "supplied": false,
+ "overall": {
+  "all": {
+   "questions": 40,
+   "outcomes": {
+    "retrieved": 40
+   },
+   "intents_exact": 39,
+   "intents_covered": 40,
+   "targets_expected": 36,
+   "targets_judged": 36,
+   "targets_first": 32,
+   "targets_found": 35,
+   "leaders_judged": 16,
+   "leaders_first": 14,
+   "leaders_expected": 24,
+   "leaders_listed": 23,
+   "recall_questions": 32,
+   "recall_before": 0.655,
+   "recall_after": 0.668,
+   "commits_expected": 101,
+   "commits_before": 55,
+   "commits_after": 57,
+   "commits_below": 36,
+   "commits_only_leads": 0,
+   "commits_absent": 8,
+   "facts_questions": 24,
+   "facts_expected": 52,
+   "facts_candidates": 49,
+   "facts_before": 35,
+   "facts_after": 36,
+   "facts_read": 40,
+   "facts_rank_before": 0.389,
+   "facts_rank_after": 0.413,
+   "sufficient": 17,
+   "stopped_early": 3,
+   "read_mean": 32.35,
+   "read_most": 100,
+   "stops": {
+    "candidates_ran_out": 1,
+    "commit_limit": 2,
+    "requirements_met": 37
+   },
+   "first_seconds_mean": 0.595,
+   "first_seconds_most": 2.07,
+   "seconds_mean": 1.706,
+   "seconds_most": 5.42,
+   "failures": {
+    "interpretation": 1,
+    "none": 31,
+    "ranking": 4,
+    "retrieval": 4
+   }
+  },
+  "ownership": {
+   "questions": 8,
+   "outcomes": {
+    "retrieved": 8
+   },
+   "intents_exact": 8,
+   "intents_covered": 8,
+   "targets_expected": 7,
+   "targets_judged": 7,
+   "targets_first": 7,
+   "targets_found": 7,
+   "leaders_judged": 8,
+   "leaders_first": 8,
+   "leaders_expected": 13,
+   "leaders_listed": 13,
+   "recall_questions": 0,
+   "recall_before": null,
+   "recall_after": null,
+   "commits_expected": 0,
+   "commits_before": 0,
+   "commits_after": 0,
+   "commits_below": 0,
+   "commits_only_leads": 0,
+   "commits_absent": 0,
+   "facts_questions": 0,
+   "facts_expected": 0,
+   "facts_candidates": 0,
+   "facts_before": 0,
+   "facts_after": 0,
+   "facts_read": 0,
+   "facts_rank_before": null,
+   "facts_rank_after": null,
+   "sufficient": 0,
+   "stopped_early": 0,
+   "read_mean": 16.25,
+   "read_most": 40,
+   "stops": {
+    "requirements_met": 8
+   },
+   "first_seconds_mean": 0.18,
+   "first_seconds_most": 0.358,
+   "seconds_mean": 0.345,
+   "seconds_most": 1.238,
+   "failures": {
+    "none": 8
+   }
+  },
+  "changes_together": {
+   "questions": 8,
+   "outcomes": {
+    "retrieved": 8
+   },
+   "intents_exact": 8,
+   "intents_covered": 8,
+   "targets_expected": 8,
+   "targets_judged": 8,
+   "targets_first": 8,
+   "targets_found": 8,
+   "leaders_judged": 8,
+   "leaders_first": 6,
+   "leaders_expected": 11,
+   "leaders_listed": 10,
+   "recall_questions": 8,
+   "recall_before": 0.381,
+   "recall_after": 0.381,
+   "commits_expected": 37,
+   "commits_before": 14,
+   "commits_after": 14,
+   "commits_below": 19,
+   "commits_only_leads": 0,
+   "commits_absent": 4,
+   "facts_questions": 0,
+   "facts_expected": 0,
+   "facts_candidates": 0,
+   "facts_before": 0,
+   "facts_after": 0,
+   "facts_read": 0,
+   "facts_rank_before": null,
+   "facts_rank_after": null,
+   "sufficient": 0,
+   "stopped_early": 0,
+   "read_mean": 25.875,
+   "read_most": 40,
+   "stops": {
+    "requirements_met": 8
+   },
+   "first_seconds_mean": 0.468,
+   "first_seconds_most": 0.81,
+   "seconds_mean": 0.71,
+   "seconds_most": 1.392,
+   "failures": {
+    "none": 6,
+    "ranking": 1,
+    "retrieval": 1
+   }
+  },
+  "why_when_how": {
+   "questions": 24,
+   "outcomes": {
+    "retrieved": 24
+   },
+   "intents_exact": 23,
+   "intents_covered": 24,
+   "targets_expected": 21,
+   "targets_judged": 21,
+   "targets_first": 17,
+   "targets_found": 20,
+   "leaders_judged": 0,
+   "leaders_first": 0,
+   "leaders_expected": 0,
+   "leaders_listed": 0,
+   "recall_questions": 24,
+   "recall_before": 0.747,
+   "recall_after": 0.764,
+   "commits_expected": 64,
+   "commits_before": 41,
+   "commits_after": 43,
+   "commits_below": 17,
+   "commits_only_leads": 0,
+   "commits_absent": 4,
+   "facts_questions": 24,
+   "facts_expected": 52,
+   "facts_candidates": 49,
+   "facts_before": 35,
+   "facts_after": 36,
+   "facts_read": 40,
+   "facts_rank_before": 0.389,
+   "facts_rank_after": 0.413,
+   "sufficient": 17,
+   "stopped_early": 3,
+   "read_mean": 39.875,
+   "read_most": 100,
+   "stops": {
+    "candidates_ran_out": 1,
+    "commit_limit": 2,
+    "requirements_met": 21
+   },
+   "first_seconds_mean": 0.775,
+   "first_seconds_most": 2.07,
+   "seconds_mean": 2.492,
+   "seconds_most": 5.42,
+   "failures": {
+    "interpretation": 1,
+    "none": 17,
+    "ranking": 3,
+    "retrieval": 3
+   }
+  }
+ },
+ "repositories": {
+  "gson": {
+   "all": {
+    "questions": 20,
+    "outcomes": {
+     "retrieved": 20
+    },
+    "intents_exact": 20,
+    "intents_covered": 20,
+    "targets_expected": 19,
+    "targets_judged": 19,
+    "targets_first": 17,
+    "targets_found": 18,
+    "leaders_judged": 8,
+    "leaders_first": 7,
+    "leaders_expected": 13,
+    "leaders_listed": 13,
+    "recall_questions": 16,
+    "recall_before": 0.667,
+    "recall_after": 0.677,
+    "commits_expected": 48,
+    "commits_before": 28,
+    "commits_after": 29,
+    "commits_below": 18,
+    "commits_only_leads": 0,
+    "commits_absent": 1,
+    "facts_questions": 12,
+    "facts_expected": 23,
+    "facts_candidates": 22,
+    "facts_before": 17,
+    "facts_after": 17,
+    "facts_read": 18,
+    "facts_rank_before": 0.39,
+    "facts_rank_after": 0.431,
+    "sufficient": 9,
+    "stopped_early": 2,
+    "read_mean": 31.7,
+    "read_most": 100,
+    "stops": {
+     "candidates_ran_out": 1,
+     "commit_limit": 1,
+     "requirements_met": 18
+    },
+    "first_seconds_mean": 0.613,
+    "first_seconds_most": 2.07,
+    "seconds_mean": 1.738,
+    "seconds_most": 4.177,
+    "failures": {
+     "interpretation": 1,
+     "none": 16,
+     "ranking": 2,
+     "retrieval": 1
+    }
+   },
+   "ownership": {
+    "questions": 4,
+    "outcomes": {
+     "retrieved": 4
+    },
+    "intents_exact": 4,
+    "intents_covered": 4,
+    "targets_expected": 4,
+    "targets_judged": 4,
+    "targets_first": 4,
+    "targets_found": 4,
+    "leaders_judged": 4,
+    "leaders_first": 4,
+    "leaders_expected": 6,
+    "leaders_listed": 6,
+    "recall_questions": 0,
+    "recall_before": null,
+    "recall_after": null,
+    "commits_expected": 0,
+    "commits_before": 0,
+    "commits_after": 0,
+    "commits_below": 0,
+    "commits_only_leads": 0,
+    "commits_absent": 0,
+    "facts_questions": 0,
+    "facts_expected": 0,
+    "facts_candidates": 0,
+    "facts_before": 0,
+    "facts_after": 0,
+    "facts_read": 0,
+    "facts_rank_before": null,
+    "facts_rank_after": null,
+    "sufficient": 0,
+    "stopped_early": 0,
+    "read_mean": 12.5,
+    "read_most": 40,
+    "stops": {
+     "requirements_met": 4
+    },
+    "first_seconds_mean": 0.116,
+    "first_seconds_most": 0.18,
+    "seconds_mean": 0.2,
+    "seconds_most": 0.411,
+    "failures": {
+     "none": 4
+    }
+   },
+   "changes_together": {
+    "questions": 4,
+    "outcomes": {
+     "retrieved": 4
+    },
+    "intents_exact": 4,
+    "intents_covered": 4,
+    "targets_expected": 4,
+    "targets_judged": 4,
+    "targets_first": 4,
+    "targets_found": 4,
+    "leaders_judged": 4,
+    "leaders_first": 3,
+    "leaders_expected": 7,
+    "leaders_listed": 7,
+    "recall_questions": 4,
+    "recall_before": 0.5,
+    "recall_after": 0.5,
+    "commits_expected": 19,
+    "commits_before": 9,
+    "commits_after": 9,
+    "commits_below": 10,
+    "commits_only_leads": 0,
+    "commits_absent": 0,
+    "facts_questions": 0,
+    "facts_expected": 0,
+    "facts_candidates": 0,
+    "facts_before": 0,
+    "facts_after": 0,
+    "facts_read": 0,
+    "facts_rank_before": null,
+    "facts_rank_after": null,
+    "sufficient": 0,
+    "stopped_early": 0,
+    "read_mean": 25.0,
+    "read_most": 40,
+    "stops": {
+     "requirements_met": 4
+    },
+    "first_seconds_mean": 0.391,
+    "first_seconds_most": 0.563,
+    "seconds_mean": 0.674,
+    "seconds_most": 1.392,
+    "failures": {
+     "none": 3,
+     "ranking": 1
+    }
+   },
+   "why_when_how": {
+    "questions": 12,
+    "outcomes": {
+     "retrieved": 12
+    },
+    "intents_exact": 12,
+    "intents_covered": 12,
+    "targets_expected": 11,
+    "targets_judged": 11,
+    "targets_first": 9,
+    "targets_found": 10,
+    "leaders_judged": 0,
+    "leaders_first": 0,
+    "leaders_expected": 0,
+    "leaders_listed": 0,
+    "recall_questions": 12,
+    "recall_before": 0.722,
+    "recall_after": 0.736,
+    "commits_expected": 29,
+    "commits_before": 19,
+    "commits_after": 20,
+    "commits_below": 8,
+    "commits_only_leads": 0,
+    "commits_absent": 1,
+    "facts_questions": 12,
+    "facts_expected": 23,
+    "facts_candidates": 22,
+    "facts_before": 17,
+    "facts_after": 17,
+    "facts_read": 18,
+    "facts_rank_before": 0.39,
+    "facts_rank_after": 0.431,
+    "sufficient": 9,
+    "stopped_early": 2,
+    "read_mean": 40.333,
+    "read_most": 100,
+    "stops": {
+     "candidates_ran_out": 1,
+     "commit_limit": 1,
+     "requirements_met": 10
+    },
+    "first_seconds_mean": 0.853,
+    "first_seconds_most": 2.07,
+    "seconds_mean": 2.606,
+    "seconds_most": 4.177,
+    "failures": {
+     "interpretation": 1,
+     "none": 9,
+     "ranking": 1,
+     "retrieval": 1
+    }
+   }
+  },
+  "requests": {
+   "all": {
+    "questions": 20,
+    "outcomes": {
+     "retrieved": 20
+    },
+    "intents_exact": 19,
+    "intents_covered": 20,
+    "targets_expected": 17,
+    "targets_judged": 17,
+    "targets_first": 15,
+    "targets_found": 17,
+    "leaders_judged": 8,
+    "leaders_first": 7,
+    "leaders_expected": 11,
+    "leaders_listed": 10,
+    "recall_questions": 16,
+    "recall_before": 0.644,
+    "recall_after": 0.66,
+    "commits_expected": 53,
+    "commits_before": 27,
+    "commits_after": 28,
+    "commits_below": 18,
+    "commits_only_leads": 0,
+    "commits_absent": 7,
+    "facts_questions": 12,
+    "facts_expected": 29,
+    "facts_candidates": 27,
+    "facts_before": 18,
+    "facts_after": 19,
+    "facts_read": 22,
+    "facts_rank_before": 0.388,
+    "facts_rank_after": 0.396,
+    "sufficient": 8,
+    "stopped_early": 1,
+    "read_mean": 33.0,
+    "read_most": 100,
+    "stops": {
+     "commit_limit": 1,
+     "requirements_met": 19
+    },
+    "first_seconds_mean": 0.577,
+    "first_seconds_most": 1.537,
+    "seconds_mean": 1.674,
+    "seconds_most": 5.42,
+    "failures": {
+     "none": 15,
+     "ranking": 2,
+     "retrieval": 3
+    }
+   },
+   "ownership": {
+    "questions": 4,
+    "outcomes": {
+     "retrieved": 4
+    },
+    "intents_exact": 4,
+    "intents_covered": 4,
+    "targets_expected": 3,
+    "targets_judged": 3,
+    "targets_first": 3,
+    "targets_found": 3,
+    "leaders_judged": 4,
+    "leaders_first": 4,
+    "leaders_expected": 7,
+    "leaders_listed": 7,
+    "recall_questions": 0,
+    "recall_before": null,
+    "recall_after": null,
+    "commits_expected": 0,
+    "commits_before": 0,
+    "commits_after": 0,
+    "commits_below": 0,
+    "commits_only_leads": 0,
+    "commits_absent": 0,
+    "facts_questions": 0,
+    "facts_expected": 0,
+    "facts_candidates": 0,
+    "facts_before": 0,
+    "facts_after": 0,
+    "facts_read": 0,
+    "facts_rank_before": null,
+    "facts_rank_after": null,
+    "sufficient": 0,
+    "stopped_early": 0,
+    "read_mean": 20.0,
+    "read_most": 40,
+    "stops": {
+     "requirements_met": 4
+    },
+    "first_seconds_mean": 0.243,
+    "first_seconds_most": 0.358,
+    "seconds_mean": 0.491,
+    "seconds_most": 1.238,
+    "failures": {
+     "none": 4
+    }
+   },
+   "changes_together": {
+    "questions": 4,
+    "outcomes": {
+     "retrieved": 4
+    },
+    "intents_exact": 4,
+    "intents_covered": 4,
+    "targets_expected": 4,
+    "targets_judged": 4,
+    "targets_first": 4,
+    "targets_found": 4,
+    "leaders_judged": 4,
+    "leaders_first": 3,
+    "leaders_expected": 4,
+    "leaders_listed": 3,
+    "recall_questions": 4,
+    "recall_before": 0.263,
+    "recall_after": 0.263,
+    "commits_expected": 18,
+    "commits_before": 5,
+    "commits_after": 5,
+    "commits_below": 9,
+    "commits_only_leads": 0,
+    "commits_absent": 4,
+    "facts_questions": 0,
+    "facts_expected": 0,
+    "facts_candidates": 0,
+    "facts_before": 0,
+    "facts_after": 0,
+    "facts_read": 0,
+    "facts_rank_before": null,
+    "facts_rank_after": null,
+    "sufficient": 0,
+    "stopped_early": 0,
+    "read_mean": 26.75,
+    "read_most": 40,
+    "stops": {
+     "requirements_met": 4
+    },
+    "first_seconds_mean": 0.545,
+    "first_seconds_most": 0.81,
+    "seconds_mean": 0.746,
+    "seconds_most": 1.27,
+    "failures": {
+     "none": 3,
+     "retrieval": 1
+    }
+   },
+   "why_when_how": {
+    "questions": 12,
+    "outcomes": {
+     "retrieved": 12
+    },
+    "intents_exact": 11,
+    "intents_covered": 12,
+    "targets_expected": 10,
+    "targets_judged": 10,
+    "targets_first": 8,
+    "targets_found": 10,
+    "leaders_judged": 0,
+    "leaders_first": 0,
+    "leaders_expected": 0,
+    "leaders_listed": 0,
+    "recall_questions": 12,
+    "recall_before": 0.771,
+    "recall_after": 0.792,
+    "commits_expected": 35,
+    "commits_before": 22,
+    "commits_after": 23,
+    "commits_below": 9,
+    "commits_only_leads": 0,
+    "commits_absent": 3,
+    "facts_questions": 12,
+    "facts_expected": 29,
+    "facts_candidates": 27,
+    "facts_before": 18,
+    "facts_after": 19,
+    "facts_read": 22,
+    "facts_rank_before": 0.388,
+    "facts_rank_after": 0.396,
+    "sufficient": 8,
+    "stopped_early": 1,
+    "read_mean": 39.417,
+    "read_most": 100,
+    "stops": {
+     "commit_limit": 1,
+     "requirements_met": 11
+    },
+    "first_seconds_mean": 0.698,
+    "first_seconds_most": 1.537,
+    "seconds_mean": 2.378,
+    "seconds_most": 5.42,
+    "failures": {
+     "none": 8,
+     "ranking": 2,
+     "retrieval": 2
+    }
+   }
+  }
+ },
+ "questions": {
+  "gson": [
+   {
+    "key": "gson-01",
+    "asked": [
+     "when_changed",
+     "why_exists"
+    ],
+    "planned": [
+     "when_changed",
+     "why_exists"
+    ],
+    "outcome": "retrieved",
+    "intents_exact": true,
+    "intents_covered": true,
+    "places": [
+     "gson/src/main/java/com/google/gson/ReflectionAccessFilter.java",
+     "gson/src/main/java/com/google/gson/internal/reflect/ReflectionHelper.java",
+     "gson/src/main/java/com/google/gson/internal/ReflectionAccessFilterHelper.java"
+    ],
+    "targeted": true,
+    "target_first": true,
+    "target_found": true,
+    "leaders": 0,
+    "leaders_listed": 0,
+    "leader_first": null,
+    "leading": [],
+    "before": [
+     3
+    ],
+    "after": [
+     2
+    ],
+    "only_leads": 0,
+    "facts_before": [
+     3
+    ],
+    "facts_after": [
+     2
+    ],
+    "facts_read": 1,
+    "stopped_early": false,
+    "stop": "requirements_met",
+    "read": 33,
+    "first_seconds": 2.07,
+    "seconds": 4.177,
+    "failure": null
+   },
+   {
+    "key": "gson-03",
+    "asked": [
+     "why_exists"
+    ],
+    "planned": [
+     "why_exists"
+    ],
+    "outcome": "retrieved",
+    "intents_exact": true,
+    "intents_covered": true,
+    "places": [
+     "gson/src/main/resources/META-INF/proguard/gson.pro",
+     "Troubleshooting.md",
+     "examples/android-proguard-example/README.md"
+    ],
+    "targeted": true,
+    "target_first": true,
+    "target_found": true,
+    "leaders": 0,
+    "leaders_listed": 0,
+    "leader_first": null,
+    "leading": [],
+    "before": [
+     1
+    ],
+    "after": [
+     1
+    ],
+    "only_leads": 0,
+    "facts_before": [
+     1
+    ],
+    "facts_after": [
+     1
+    ],
+    "facts_read": 1,
+    "stopped_early": false,
+    "stop": "candidates_ran_out",
+    "read": 8,
+    "first_seconds": 0.136,
+    "seconds": 0.293,
+    "failure": null
+   },
+   {
+    "key": "gson-05",
+    "asked": [
+     "why_exists"
+    ],
+    "planned": [
+     "why_exists"
+    ],
+    "outcome": "retrieved",
+    "intents_exact": true,
+    "intents_covered": true,
+    "places": [
+     "gson/src/main/java/com/google/gson/internal/LazilyParsedNumber.java",
+     "gson/src/main/java/com/google/gson/ToNumberPolicy.java",
+     "gson/src/main/java/com/google/gson/ToNumberStrategy.java"
+    ],
+    "targeted": true,
+    "target_first": true,
+    "target_found": true,
+    "leaders": 0,
+    "leaders_listed": 0,
+    "leader_first": null,
+    "leading": [],
+    "before": [
+     2
+    ],
+    "after": [
+     4
+    ],
+    "only_leads": 0,
+    "facts_before": [
+     2
+    ],
+    "facts_after": [
+     4
+    ],
+    "facts_read": 1,
+    "stopped_early": false,
+    "stop": "commit_limit",
+    "read": 100,
+    "first_seconds": 0.496,
+    "seconds": 3.171,
+    "failure": null
+   },
+   {
+    "key": "gson-06",
+    "asked": [
+     "why_exists"
+    ],
+    "planned": [
+     "why_exists"
+    ],
+    "outcome": "retrieved",
+    "intents_exact": true,
+    "intents_covered": true,
+    "places": [
+     "gson/src/main/java/com/google/gson/internal/sql/SqlDateTypeAdapter.java",
+     "gson/src/main/java/com/google/gson/internal/sql/SqlTimeTypeAdapter.java",
+     "gson/src/main/java/com/google/gson/internal/bind/DefaultDateTypeAdapter.java"
+    ],
+    "targeted": true,
+    "target_first": true,
+    "target_found": true,
+    "leaders": 0,
+    "leaders_listed": 0,
+    "leader_first": null,
+    "leading": [],
+    "before": [
+     2
+    ],
+    "after": [
+     4
+    ],
+    "only_leads": 0,
+    "facts_before": [
+     2
+    ],
+    "facts_after": [
+     4
+    ],
+    "facts_read": 1,
+    "stopped_early": false,
+    "stop": "requirements_met",
+    "read": 40,
+    "first_seconds": 0.485,
+    "seconds": 2.169,
+    "failure": null
+   },
+   {
+    "key": "gson-07",
+    "asked": [
+     "when_changed"
+    ],
+    "planned": [
+     "when_changed"
+    ],
+    "outcome": "retrieved",
+    "intents_exact": true,
+    "intents_covered": true,
+    "places": [
+     "codegen/",
+     "codegen/src/main/java/com/google/gson/codegen/CodeGen.java",
+     "gson/gson-codegen/src/main/java/com/google/gson/codegen/CodeGen.java",
+     "codegen/src/main/java/com/google/gson/codegen/GeneratedTypeAdapterProcessor.java"
+    ],
+    "targeted": true,
+    "target_first": true,
+    "target_found": true,
+    "leaders": 0,
+    "leaders_listed": 0,
+    "leader_first": null,
+    "leading": [],
+    "before": [
+     1
+    ],
+    "after": [
+     1
+    ],
+    "only_leads": 0,
+    "facts_before": [
+     1
+    ],
+    "facts_after": [
+     1
+    ],
+    "facts_read": 1,
+    "stopped_early": false,
+    "stop": "requirements_met",
+    "read": 23,
+    "first_seconds": 0.366,
+    "seconds": 1.907,
+    "failure": null
+   },
+   {
+    "key": "gson-09",
+    "asked": [
+     "when_changed"
+    ],
+    "planned": [
+     "when_changed"
+    ],
+    "outcome": "retrieved",
+    "intents_exact": true,
+    "intents_covered": true,
+    "places": [
+     "gson/src/main/java/com/google/gson/JsonParser.java",
+     "gson/src/main/java/com/google/gson/stream/JsonReader.java",
+     "gson/src/main/java/com/google/gson/JsonStreamParser.java"
+    ],
+    "targeted": true,
+    "target_first": true,
+    "target_found": true,
+    "leaders": 0,
+    "leaders_listed": 0,
+    "leader_first": null,
+    "leading": [],
+    "before": [
+     5,
+     14,
+     3
+    ],
+    "after": [
+     5,
+     14,
+     1
+    ],
+    "only_leads": 0,
+    "facts_before": [
+     5,
+     3
+    ],
+    "facts_after": [
+     5,
+     1
+    ],
+    "facts_read": 2,
+    "stopped_early": false,
+    "stop": "requirements_met",
+    "read": 40,
+    "first_seconds": 2.0,
+    "seconds": 3.778,
+    "failure": null
+   },
+   {
+    "key": "gson-10",
+    "asked": [
+     "when_changed"
+    ],
+    "planned": [
+     "when_changed"
+    ],
+    "outcome": "retrieved",
+    "intents_exact": true,
+    "intents_covered": true,
+    "places": [
+     "gson/src/main/java/com/google/gson/internal/LinkedTreeMap.java",
+     "gson/src/main/java/com/google/gson/internal/bind/MapTypeAdapterFactory.java",
+     "gson/src/main/java/com/google/gson/internal/bind/TreeTypeAdapter.java"
+    ],
+    "targeted": true,
+    "target_first": true,
+    "target_found": true,
+    "leaders": 0,
+    "leaders_listed": 0,
+    "leader_first": null,
+    "leading": [],
+    "before": [
+     165
+    ],
+    "after": [
+     165
+    ],
+    "only_leads": 0,
+    "facts_before": [
+     165
+    ],
+    "facts_after": [
+     165
+    ],
+    "facts_read": 0,
+    "stopped_early": true,
+    "stop": "requirements_met",
+    "read": 40,
+    "first_seconds": 1.232,
+    "seconds": 3.536,
+    "failure": "ranking"
+   },
+   {
+    "key": "gson-12",
+    "asked": [
+     "when_changed"
+    ],
+    "planned": [
+     "when_changed"
+    ],
+    "outcome": "retrieved",
+    "intents_exact": true,
+    "intents_covered": true,
+    "places": [
+     "gson/src/main/java/com/google/gson/internal/bind/TreeTypeAdapter.java",
+     "gson/src/main/java/com/google/gson/internal/LinkedTreeMap.java",
+     "gson/src/test/java/com/google/gson/functional/TreeTypeAdaptersTest.java"
+    ],
+    "targeted": false,
+    "target_first": null,
+    "target_found": null,
+    "leaders": 0,
+    "leaders_listed": 0,
+    "leader_first": null,
+    "leading": [],
+    "before": [
+     19,
+     null
+    ],
+    "after": [
+     26,
+     null
+    ],
+    "only_leads": 0,
+    "facts_before": [
+     19,
+     null
+    ],
+    "facts_after": [
+     26,
+     null
+    ],
+    "facts_read": 1,
+    "stopped_early": false,
+    "stop": "requirements_met",
+    "read": 40,
+    "first_seconds": 0.733,
+    "seconds": 2.868,
+    "failure": "retrieval"
+   },
+   {
+    "key": "gson-14",
+    "asked": [
+     "evolution"
+    ],
+    "planned": [
+     "evolution"
+    ],
+    "outcome": "retrieved",
+    "intents_exact": true,
+    "intents_covered": true,
+    "places": [
+     "gson/src/main/java/com/google/gson/FieldAttributes.java",
+     "gson/src/main/java/com/google/gson/FieldNamingPolicy.java",
+     "gson/src/main/java/com/google/gson/FieldNamingStrategy.java"
+    ],
+    "targeted": true,
+    "target_first": false,
+    "target_found": false,
+    "leaders": 0,
+    "leaders_listed": 0,
+    "leader_first": null,
+    "leading": [],
+    "before": [
+     3,
+     110,
+     99,
+     271,
+     65
+    ],
+    "after": [
+     7,
+     110,
+     99,
+     271,
+     65
+    ],
+    "only_leads": 0,
+    "facts_before": [
+     3,
+     110,
+     271,
+     65
+    ],
+    "facts_after": [
+     7,
+     110,
+     271,
+     65
+    ],
+    "facts_read": 1,
+    "stopped_early": true,
+    "stop": "requirements_met",
+    "read": 40,
+    "first_seconds": 0.766,
+    "seconds": 3.593,
+    "failure": "interpretation"
+   },
+   {
+    "key": "gson-15",
+    "asked": [
+     "evolution"
+    ],
+    "planned": [
+     "evolution"
+    ],
+    "outcome": "retrieved",
+    "intents_exact": true,
+    "intents_covered": true,
+    "places": [
+     "gson/src/main/java/com/google/gson/internal/bind/DefaultDateTypeAdapter.java",
+     "extras/src/main/java/com/google/gson/typeadapters/UtcDateTypeAdapter.java",
+     "gson/src/main/java/com/google/gson/internal/sql/SqlDateTypeAdapter.java"
+    ],
+    "targeted": true,
+    "target_first": true,
+    "target_found": true,
+    "leaders": 0,
+    "leaders_listed": 0,
+    "leader_first": null,
+    "leading": [],
+    "before": [
+     4,
+     2,
+     35,
+     6,
+     12
+    ],
+    "after": [
+     10,
+     1,
+     38,
+     9,
+     3
+    ],
+    "only_leads": 0,
+    "facts_before": [
+     4,
+     2,
+     6,
+     12
+    ],
+    "facts_after": [
+     10,
+     1,
+     9,
+     3
+    ],
+    "facts_read": 4,
+    "stopped_early": false,
+    "stop": "requirements_met",
+    "read": 40,
+    "first_seconds": 0.436,
+    "seconds": 1.664,
+    "failure": null
+   },
+   {
+    "key": "gson-17",
+    "asked": [
+     "evolution"
+    ],
+    "planned": [
+     "evolution"
+    ],
+    "outcome": "retrieved",
+    "intents_exact": true,
+    "intents_covered": true,
+    "places": [
+     "gson/src/test/java/com/google/gson/integration/",
+     "test-shrinker/src/main/java/com/example/Main.java",
+     "test-shrinker/pom.xml",
+     "test-shrinker/src/main/java/com/example/TestExecutor.java"
+    ],
+    "targeted": true,
+    "target_first": false,
+    "target_found": true,
+    "leaders": 0,
+    "leaders_listed": 0,
+    "leader_first": null,
+    "leading": [],
+    "before": [
+     1,
+     59,
+     8,
+     28,
+     5,
+     12
+    ],
+    "after": [
+     1,
+     59,
+     4,
+     16,
+     2,
+     12
+    ],
+    "only_leads": 0,
+    "facts_before": [
+     1,
+     8,
+     5
+    ],
+    "facts_after": [
+     1,
+     4,
+     2
+    ],
+    "facts_read": 3,
+    "stopped_early": false,
+    "stop": "requirements_met",
+    "read": 40,
+    "first_seconds": 0.727,
+    "seconds": 2.113,
+    "failure": null
+   },
+   {
+    "key": "gson-18",
+    "asked": [
+     "evolution"
+    ],
+    "planned": [
+     "evolution"
+    ],
+    "outcome": "retrieved",
+    "intents_exact": true,
+    "intents_covered": true,
+    "places": [
+     "gson/src/main/java/com/google/gson/stream/JsonReader.java",
+     "gson/src/main/java/com/google/gson/JsonElement.java",
+     "gson/src/main/java/com/google/gson/JsonArray.java"
+    ],
+    "targeted": true,
+    "target_first": true,
+    "target_found": true,
+    "leaders": 0,
+    "leaders_listed": 0,
+    "leader_first": null,
+    "leading": [],
+    "before": [
+     27,
+     2
+    ],
+    "after": [
+     17,
+     1
+    ],
+    "only_leads": 0,
+    "facts_before": [
+     27,
+     2
+    ],
+    "facts_after": [
+     17,
+     1
+    ],
+    "facts_read": 2,
+    "stopped_early": false,
+    "stop": "requirements_met",
+    "read": 40,
+    "first_seconds": 0.783,
+    "seconds": 2.0,
+    "failure": null
+   },
+   {
+    "key": "gson-19",
+    "asked": [
+     "changes_together"
+    ],
+    "planned": [
+     "changes_together"
+    ],
+    "outcome": "retrieved",
+    "intents_exact": true,
+    "intents_covered": true,
+    "places": [
+     "gson/src/main/java/com/google/gson/GsonBuilder.java"
+    ],
+    "targeted": true,
+    "target_first": true,
+    "target_found": true,
+    "leaders": 1,
+    "leaders_listed": 1,
+    "leader_first": true,
+    "leading": [
+     "gson/src/main/java/com/google/gson/Gson.java",
+     "gson/src/main/java/com/google/gson/DefaultTypeAdapters.java",
+     "gson/src/test/java/com/google/gson/FunctionWithInternalDependenciesTest.java",
+     "gson/src/main/java/com/google/gson/stream/JsonReader.java",
+     "gson/src/test/java/com/google/gson/functional/DefaultTypeAdaptersTest.java"
+    ],
+    "before": [
+     7,
+     46,
+     24,
+     87,
+     81
+    ],
+    "after": [
+     6,
+     46,
+     24,
+     87,
+     81
+    ],
+    "only_leads": 0,
+    "facts_before": [],
+    "facts_after": [],
+    "facts_read": 0,
+    "stopped_early": null,
+    "stop": "requirements_met",
+    "read": 20,
+    "first_seconds": 0.288,
+    "seconds": 0.42,
+    "failure": null
+   },
+   {
+    "key": "gson-21",
+    "asked": [
+     "changes_together"
+    ],
+    "planned": [
+     "changes_together"
+    ],
+    "outcome": "retrieved",
+    "intents_exact": true,
+    "intents_covered": true,
+    "places": [
+     "gson/src/main/java/com/google/gson/internal/bind/JsonTreeWriter.java",
+     "gson/src/test/java/com/google/gson/internal/bind/JsonTreeWriterTest.java",
+     "gson/src/main/java/com/google/gson/TypeAdapter.java"
+    ],
+    "targeted": true,
+    "target_first": true,
+    "target_found": true,
+    "leaders": 2,
+    "leaders_listed": 2,
+    "leader_first": true,
+    "leading": [
+     "gson/src/test/java/com/google/gson/internal/bind/JsonTreeWriterTest.java",
+     "gson/src/main/java/com/google/gson/stream/JsonWriter.java",
+     "gson/src/main/java/com/google/gson/Gson.java",
+     "gson/src/main/java/com/google/gson/stream/JsonReader.java"
+    ],
+    "before": [
+     1,
+     9,
+     7,
+     19
+    ],
+    "after": [
+     1,
+     11,
+     5,
+     12
+    ],
+    "only_leads": 0,
+    "facts_before": [],
+    "facts_after": [],
+    "facts_read": 0,
+    "stopped_early": null,
+    "stop": "requirements_met",
+    "read": 40,
+    "first_seconds": 0.554,
+    "seconds": 1.392,
+    "failure": null
+   },
+   {
+    "key": "gson-22",
+    "asked": [
+     "changes_together"
+    ],
+    "planned": [
+     "changes_together"
+    ],
+    "outcome": "retrieved",
+    "intents_exact": true,
+    "intents_covered": true,
+    "places": [
+     "gson/src/main/java/com/google/gson/annotations/JsonAdapter.java",
+     "gson/src/main/java/com/google/gson/internal/bind/JsonAdapterAnnotationTypeAdapterFactory.java",
+     "gson/src/main/java/com/google/gson/JsonElement.java"
+    ],
+    "targeted": true,
+    "target_first": true,
+    "target_found": true,
+    "leaders": 1,
+    "leaders_listed": 1,
+    "leader_first": false,
+    "leading": [
+     "gson/src/main/java/com/google/gson/internal/bind/JsonAdapterAnnotationTypeAdapterFactory.java",
+     "gson/src/test/java/com/google/gson/functional/JsonAdapterAnnotationOnClassesTest.java",
+     "gson/src/test/java/com/google/gson/functional/JsonAdapterAnnotationOnFieldsTest.java",
+     "gson/src/main/java/com/google/gson/internal/bind/ReflectiveTypeAdapterFactory.java",
+     "gson/src/main/java/com/google/gson/Gson.java"
+    ],
+    "before": [
+     19,
+     11,
+     16,
+     10,
+     24
+    ],
+    "after": [
+     11,
+     2,
+     15,
+     8,
+     24
+    ],
+    "only_leads": 0,
+    "facts_before": [],
+    "facts_after": [],
+    "facts_read": 0,
+    "stopped_early": null,
+    "stop": "requirements_met",
+    "read": 20,
+    "first_seconds": 0.563,
+    "seconds": 0.641,
+    "failure": "ranking"
+   },
+   {
+    "key": "gson-24",
+    "asked": [
+     "changes_together"
+    ],
+    "planned": [
+     "changes_together"
+    ],
+    "outcome": "retrieved",
+    "intents_exact": true,
+    "intents_covered": true,
+    "places": [
+     "gson/src/main/java/com/google/gson/JsonArray.java"
+    ],
+    "targeted": true,
+    "target_first": true,
+    "target_found": true,
+    "leaders": 3,
+    "leaders_listed": 3,
+    "leader_first": true,
+    "leading": [
+     "gson/src/main/java/com/google/gson/JsonObject.java",
+     "gson/src/main/java/com/google/gson/JsonPrimitive.java",
+     "gson/src/main/java/com/google/gson/JsonElement.java",
+     "gson/src/test/java/com/google/gson/JsonArrayTest.java",
+     "gson/src/main/java/com/google/gson/JsonNull.java"
+    ],
+    "before": [
+     27,
+     31,
+     26,
+     25,
+     34
+    ],
+    "after": [
+     27,
+     31,
+     26,
+     25,
+     34
+    ],
+    "only_leads": 0,
+    "facts_before": [],
+    "facts_after": [],
+    "facts_read": 0,
+    "stopped_early": null,
+    "stop": "requirements_met",
+    "read": 20,
+    "first_seconds": 0.158,
+    "seconds": 0.244,
+    "failure": null
+   },
+   {
+    "key": "gson-25",
+    "asked": [
+     "ownership"
+    ],
+    "planned": [
+     "ownership"
+    ],
+    "outcome": "retrieved",
+    "intents_exact": true,
+    "intents_covered": true,
+    "places": [
+     "gson/src/main/java/com/google/gson/stream/JsonReader.java"
+    ],
+    "targeted": true,
+    "target_first": true,
+    "target_found": true,
+    "leaders": 2,
+    "leaders_listed": 2,
+    "leader_first": true,
+    "leading": [
+     "Éamonn McManus",
+     "Marcono1234",
+     "Kurt Alfred Kluever",
+     "RKS",
+     "Tanvir Alam"
+    ],
+    "before": [],
+    "after": [],
+    "only_leads": 0,
+    "facts_before": [],
+    "facts_after": [],
+    "facts_read": 0,
+    "stopped_early": null,
+    "stop": "requirements_met",
+    "read": 0,
+    "first_seconds": 0.081,
+    "seconds": 0.081,
+    "failure": null
+   },
+   {
+    "key": "gson-27",
+    "asked": [
+     "ownership"
+    ],
+    "planned": [
+     "ownership"
+    ],
+    "outcome": "retrieved",
+    "intents_exact": true,
+    "intents_covered": true,
+    "places": [
+     ".github/workflows/",
+     ".github/workflows/check-api-compatibility.yml",
+     ".github/workflows/scorecard.yml",
+     ".github/workflows/check-android-compatibility.yml"
+    ],
+    "targeted": true,
+    "target_first": true,
+    "target_found": true,
+    "leaders": 2,
+    "leaders_listed": 2,
+    "leader_first": true,
+    "leading": [
+     "Marcono1234",
+     "Éamonn McManus",
+     "Chris Povirk",
+     "Alex",
+     "Éamonn McManus"
+    ],
+    "before": [],
+    "after": [],
+    "only_leads": 0,
+    "facts_before": [],
+    "facts_after": [],
+    "facts_read": 0,
+    "stopped_early": null,
+    "stop": "requirements_met",
+    "read": 40,
+    "first_seconds": 0.141,
+    "seconds": 0.242,
+    "failure": null
+   },
+   {
+    "key": "gson-28",
+    "asked": [
+     "ownership"
+    ],
+    "planned": [
+     "ownership"
+    ],
+    "outcome": "retrieved",
+    "intents_exact": true,
+    "intents_covered": true,
+    "places": [
+     "Troubleshooting.md"
+    ],
+    "targeted": true,
+    "target_first": true,
+    "target_found": true,
+    "leaders": 1,
+    "leaders_listed": 1,
+    "leader_first": true,
+    "leading": [
+     "Marcono1234",
+     "Chris Craik",
+     "Zongle Wang",
+     "Maicol",
+     "Éamonn McManus"
+    ],
+    "before": [],
+    "after": [],
+    "only_leads": 0,
+    "facts_before": [],
+    "facts_after": [],
+    "facts_read": 0,
+    "stopped_early": null,
+    "stop": "requirements_met",
+    "read": 0,
+    "first_seconds": 0.064,
+    "seconds": 0.065,
+    "failure": null
+   },
+   {
+    "key": "gson-30",
+    "asked": [
+     "ownership"
+    ],
+    "planned": [
+     "ownership"
+    ],
+    "outcome": "retrieved",
+    "intents_exact": true,
+    "intents_covered": true,
+    "places": [
+     "wsclient/src/main/java/com/google/gson/webservice/",
+     "wsclient/src/main/java/com/google/gson/webservice/client/WebServiceClient.java",
+     "wsclient/src/main/java/com/google/gson/webservice/client/WebServiceClientAsync.java",
+     "wsdef/src/main/java/com/google/gson/webservice/definition/WebServiceSystemException.java"
+    ],
+    "targeted": true,
+    "target_first": true,
+    "target_found": true,
+    "leaders": 1,
+    "leaders_listed": 1,
+    "leader_first": true,
+    "leading": [
+     "Inderjeet Singh"
+    ],
+    "before": [],
+    "after": [],
+    "only_leads": 0,
+    "facts_before": [],
+    "facts_after": [],
+    "facts_read": 0,
+    "stopped_early": null,
+    "stop": "requirements_met",
+    "read": 10,
+    "first_seconds": 0.18,
+    "seconds": 0.411,
+    "failure": null
+   }
+  ],
+  "requests": [
+   {
+    "key": "requests-01",
+    "asked": [
+     "why_exists"
+    ],
+    "planned": [
+     "why_exists"
+    ],
+    "outcome": "retrieved",
+    "intents_exact": true,
+    "intents_covered": true,
+    "places": [
+     "src/requests/help.py",
+     "tests/test_help.py",
+     ".github/ISSUE_TEMPLATE.md",
+     "HISTORY.rst"
+    ],
+    "targeted": true,
+    "target_first": true,
+    "target_found": true,
+    "leaders": 0,
+    "leaders_listed": 0,
+    "leader_first": null,
+    "leading": [],
+    "before": [
+     1,
+     9
+    ],
+    "after": [
+     5,
+     13
+    ],
+    "only_leads": 0,
+    "facts_before": [
+     1
+    ],
+    "facts_after": [
+     5
+    ],
+    "facts_read": 1,
+    "stopped_early": false,
+    "stop": "requirements_met",
+    "read": 33,
+    "first_seconds": 0.543,
+    "seconds": 2.353,
+    "failure": null
+   },
+   {
+    "key": "requests-03",
+    "asked": [
+     "why_exists"
+    ],
+    "planned": [
+     "ownership",
+     "why_exists"
+    ],
+    "outcome": "retrieved",
+    "intents_exact": false,
+    "intents_covered": true,
+    "places": [
+     "src/requests/models.py",
+     "src/requests/sessions.py",
+     "src/requests/exceptions.py"
+    ],
+    "targeted": true,
+    "target_first": false,
+    "target_found": true,
+    "leaders": 0,
+    "leaders_listed": 0,
+    "leader_first": null,
+    "leading": [
+     "Nate Prewitt",
+     "Joren Hammudoglu",
+     "anupam-arista",
+     "Loïc Pernod",
+     "Kaeun Kim"
+    ],
+    "before": [
+     330,
+     87,
+     269,
+     null
+    ],
+    "after": [
+     330,
+     13,
+     269,
+     null
+    ],
+    "only_leads": 0,
+    "facts_before": [
+     330,
+     87,
+     269,
+     null
+    ],
+    "facts_after": [
+     330,
+     13,
+     269,
+     null
+    ],
+    "facts_read": 1,
+    "stopped_early": false,
+    "stop": "commit_limit",
+    "read": 100,
+    "first_seconds": 0.625,
+    "seconds": 1.514,
+    "failure": "retrieval"
+   },
+   {
+    "key": "requests-04",
+    "asked": [
+     "why_exists"
+    ],
+    "planned": [
+     "why_exists"
+    ],
+    "outcome": "retrieved",
+    "intents_exact": true,
+    "intents_covered": true,
+    "places": [
+     "tests/certs/"
+    ],
+    "targeted": true,
+    "target_first": true,
+    "target_found": true,
+    "leaders": 0,
+    "leaders_listed": 0,
+    "leader_first": null,
+    "leading": [],
+    "before": [
+     1
+    ],
+    "after": [
+     1
+    ],
+    "only_leads": 0,
+    "facts_before": [
+     1
+    ],
+    "facts_after": [
+     1
+    ],
+    "facts_read": 1,
+    "stopped_early": false,
+    "stop": "requirements_met",
+    "read": 4,
+    "first_seconds": 0.122,
+    "seconds": 0.177,
+    "failure": null
+   },
+   {
+    "key": "requests-05",
+    "asked": [
+     "why_exists"
+    ],
+    "planned": [
+     "why_exists"
+    ],
+    "outcome": "retrieved",
+    "intents_exact": true,
+    "intents_covered": true,
+    "places": [
+     ".github/AI_POLICY.md",
+     "ext/requests-logo.ai",
+     "ext/requests-logo.svg"
+    ],
+    "targeted": true,
+    "target_first": true,
+    "target_found": true,
+    "leaders": 0,
+    "leaders_listed": 0,
+    "leader_first": null,
+    "leading": [],
+    "before": [
+     1
+    ],
+    "after": [
+     1
+    ],
+    "only_leads": 0,
+    "facts_before": [
+     1
+    ],
+    "facts_after": [
+     1
+    ],
+    "facts_read": 1,
+    "stopped_early": false,
+    "stop": "requirements_met",
+    "read": 40,
+    "first_seconds": 0.158,
+    "seconds": 5.42,
+    "failure": null
+   },
+   {
+    "key": "requests-07",
+    "asked": [
+     "when_changed",
+     "why_exists"
+    ],
+    "planned": [
+     "when_changed",
+     "why_exists"
+    ],
+    "outcome": "retrieved",
+    "intents_exact": true,
+    "intents_covered": true,
+    "places": [
+     ".github/dependabot.yml",
+     "src/requests/models.py",
+     "src/requests/__init__.py"
+    ],
+    "targeted": true,
+    "target_first": false,
+    "target_found": true,
+    "leaders": 0,
+    "leaders_listed": 0,
+    "leader_first": null,
+    "leading": [],
+    "before": [
+     9
+    ],
+    "after": [
+     1
+    ],
+    "only_leads": 0,
+    "facts_before": [
+     9
+    ],
+    "facts_after": [
+     1
+    ],
+    "facts_read": 1,
+    "stopped_early": false,
+    "stop": "requirements_met",
+    "read": 40,
+    "first_seconds": 1.498,
+    "seconds": 4.434,
+    "failure": null
+   },
+   {
+    "key": "requests-09",
+    "asked": [
+     "when_changed"
+    ],
+    "planned": [
+     "when_changed"
+    ],
+    "outcome": "retrieved",
+    "intents_exact": true,
+    "intents_covered": true,
+    "places": [
+     "requests/async.py"
+    ],
+    "targeted": true,
+    "target_first": true,
+    "target_found": true,
+    "leaders": 0,
+    "leaders_listed": 0,
+    "leader_first": null,
+    "leading": [],
+    "before": [
+     2,
+     12
+    ],
+    "after": [
+     2,
+     12
+    ],
+    "only_leads": 0,
+    "facts_before": [
+     2,
+     12
+    ],
+    "facts_after": [
+     2,
+     12
+    ],
+    "facts_read": 2,
+    "stopped_early": false,
+    "stop": "requirements_met",
+    "read": 35,
+    "first_seconds": 0.376,
+    "seconds": 0.46,
+    "failure": null
+   },
+   {
+    "key": "requests-10",
+    "asked": [
+     "when_changed"
+    ],
+    "planned": [
+     "when_changed"
+    ],
+    "outcome": "retrieved",
+    "intents_exact": true,
+    "intents_covered": true,
+    "places": [
+     "src/requests/utils.py",
+     "src/requests/models.py",
+     "src/requests/sessions.py"
+    ],
+    "targeted": true,
+    "target_first": true,
+    "target_found": true,
+    "leaders": 0,
+    "leaders_listed": 0,
+    "leader_first": null,
+    "leading": [],
+    "before": [
+     4
+    ],
+    "after": [
+     3
+    ],
+    "only_leads": 0,
+    "facts_before": [
+     4
+    ],
+    "facts_after": [
+     3
+    ],
+    "facts_read": 1,
+    "stopped_early": false,
+    "stop": "requirements_met",
+    "read": 40,
+    "first_seconds": 1.057,
+    "seconds": 1.814,
+    "failure": null
+   },
+   {
+    "key": "requests-12",
+    "asked": [
+     "when_changed"
+    ],
+    "planned": [
+     "when_changed"
+    ],
+    "outcome": "retrieved",
+    "intents_exact": true,
+    "intents_covered": true,
+    "places": [
+     "setup.py",
+     "Makefile",
+     "src/requests/models.py"
+    ],
+    "targeted": false,
+    "target_first": null,
+    "target_found": null,
+    "leaders": 0,
+    "leaders_listed": 0,
+    "leader_first": null,
+    "leading": [],
+    "before": [
+     6
+    ],
+    "after": [
+     12
+    ],
+    "only_leads": 0,
+    "facts_before": [
+     6
+    ],
+    "facts_after": [
+     12
+    ],
+    "facts_read": 1,
+    "stopped_early": false,
+    "stop": "requirements_met",
+    "read": 40,
+    "first_seconds": 1.537,
+    "seconds": 2.688,
+    "failure": null
+   },
+   {
+    "key": "requests-13",
+    "asked": [
+     "evolution"
+    ],
+    "planned": [
+     "evolution"
+    ],
+    "outcome": "retrieved",
+    "intents_exact": true,
+    "intents_covered": true,
+    "places": [
+     "src/requests/models.py",
+     "src/requests/sessions.py",
+     "src/requests/utils.py"
+    ],
+    "targeted": true,
+    "target_first": true,
+    "target_found": true,
+    "leaders": 0,
+    "leaders_listed": 0,
+    "leader_first": null,
+    "leading": [],
+    "before": [
+     6,
+     93,
+     146,
+     194
+    ],
+    "after": [
+     7,
+     93,
+     146,
+     194
+    ],
+    "only_leads": 0,
+    "facts_before": [
+     6,
+     93,
+     146,
+     194
+    ],
+    "facts_after": [
+     7,
+     93,
+     146,
+     194
+    ],
+    "facts_read": 1,
+    "stopped_early": true,
+    "stop": "requirements_met",
+    "read": 40,
+    "first_seconds": 1.453,
+    "seconds": 2.262,
+    "failure": "ranking"
+   },
+   {
+    "key": "requests-15",
+    "asked": [
+     "evolution",
+     "when_changed"
+    ],
+    "planned": [
+     "evolution",
+     "when_changed"
+    ],
+    "outcome": "retrieved",
+    "intents_exact": true,
+    "intents_covered": true,
+    "places": [
+     "requests/packages/"
+    ],
+    "targeted": true,
+    "target_first": true,
+    "target_found": true,
+    "leaders": 0,
+    "leaders_listed": 0,
+    "leader_first": null,
+    "leading": [],
+    "before": [
+     8,
+     30,
+     33,
+     21,
+     5,
+     1,
+     12
+    ],
+    "after": [
+     8,
+     30,
+     33,
+     22,
+     6,
+     1,
+     12
+    ],
+    "only_leads": 0,
+    "facts_before": [
+     8,
+     30,
+     21,
+     5,
+     1
+    ],
+    "facts_after": [
+     8,
+     30,
+     22,
+     6,
+     1
+    ],
+    "facts_read": 5,
+    "stopped_early": false,
+    "stop": "requirements_met",
+    "read": 40,
+    "first_seconds": 0.557,
+    "seconds": 4.919,
+    "failure": "ranking"
+   },
+   {
+    "key": "requests-16",
+    "asked": [
+     "evolution"
+    ],
+    "planned": [
+     "evolution"
+    ],
+    "outcome": "retrieved",
+    "intents_exact": true,
+    "intents_covered": true,
+    "places": [],
+    "targeted": false,
+    "target_first": null,
+    "target_found": null,
+    "leaders": 0,
+    "leaders_listed": 0,
+    "leader_first": null,
+    "leading": [],
+    "before": [
+     3,
+     21,
+     1,
+     null,
+     15
+    ],
+    "after": [
+     3,
+     21,
+     1,
+     null,
+     15
+    ],
+    "only_leads": 0,
+    "facts_before": [
+     3,
+     21,
+     1,
+     null,
+     15
+    ],
+    "facts_after": [
+     3,
+     21,
+     1,
+     null,
+     15
+    ],
+    "facts_read": 4,
+    "stopped_early": false,
+    "stop": "requirements_met",
+    "read": 33,
+    "first_seconds": 0.215,
+    "seconds": 1.834,
+    "failure": "retrieval"
+   },
+   {
+    "key": "requests-18",
+    "asked": [
+     "evolution"
+    ],
+    "planned": [
+     "evolution"
+    ],
+    "outcome": "retrieved",
+    "intents_exact": true,
+    "intents_covered": true,
+    "places": [
+     "src/requests/hooks.py"
+    ],
+    "targeted": true,
+    "target_first": true,
+    "target_found": true,
+    "leaders": 0,
+    "leaders_listed": 0,
+    "leader_first": null,
+    "leading": [],
+    "before": [
+     null,
+     1,
+     2,
+     10,
+     17,
+     6
+    ],
+    "after": [
+     null,
+     1,
+     2,
+     10,
+     17,
+     6
+    ],
+    "only_leads": 0,
+    "facts_before": [
+     2,
+     10,
+     17
+    ],
+    "facts_after": [
+     2,
+     10,
+     17
+    ],
+    "facts_read": 3,
+    "stopped_early": false,
+    "stop": "requirements_met",
+    "read": 28,
+    "first_seconds": 0.237,
+    "seconds": 0.657,
+    "failure": null
+   },
+   {
+    "key": "requests-19",
+    "asked": [
+     "changes_together"
+    ],
+    "planned": [
+     "changes_together"
+    ],
+    "outcome": "retrieved",
+    "intents_exact": true,
+    "intents_covered": true,
+    "places": [
+     "src/requests/cookies.py"
+    ],
+    "targeted": true,
+    "target_first": true,
+    "target_found": true,
+    "leaders": 1,
+    "leaders_listed": 1,
+    "leader_first": true,
+    "leading": [
+     "src/requests/sessions.py",
+     "tests/test_requests.py",
+     "src/requests/models.py",
+     "src/requests/utils.py",
+     "src/requests/compat.py"
+    ],
+    "before": [
+     24,
+     1,
+     21,
+     31
+    ],
+    "after": [
+     24,
+     1,
+     21,
+     31
+    ],
+    "only_leads": 0,
+    "facts_before": [],
+    "facts_after": [],
+    "facts_read": 0,
+    "stopped_early": null,
+    "stop": "requirements_met",
+    "read": 20,
+    "first_seconds": 0.285,
+    "seconds": 0.395,
+    "failure": null
+   },
+   {
+    "key": "requests-21",
+    "asked": [
+     "changes_together"
+    ],
+    "planned": [
+     "changes_together"
+    ],
+    "outcome": "retrieved",
+    "intents_exact": true,
+    "intents_covered": true,
+    "places": [
+     "src/requests/exceptions.py",
+     "requests/packages/urllib3/exceptions.py",
+     "src/requests/models.py"
+    ],
+    "targeted": true,
+    "target_first": true,
+    "target_found": true,
+    "leaders": 1,
+    "leaders_listed": 1,
+    "leader_first": true,
+    "leading": [
+     "src/requests/models.py",
+     "tests/test_requests.py",
+     "src/requests/utils.py",
+     "src/requests/sessions.py",
+     "src/requests/__init__.py"
+    ],
+    "before": [
+     10,
+     71,
+     57,
+     28,
+     11
+    ],
+    "after": [
+     5,
+     71,
+     57,
+     27,
+     12
+    ],
+    "only_leads": 0,
+    "facts_before": [],
+    "facts_after": [],
+    "facts_read": 0,
+    "stopped_early": null,
+    "stop": "requirements_met",
+    "read": 40,
+    "first_seconds": 0.764,
+    "seconds": 0.95,
+    "failure": null
+   },
+   {
+    "key": "requests-23",
+    "asked": [
+     "changes_together"
+    ],
+    "planned": [
+     "changes_together"
+    ],
+    "outcome": "retrieved",
+    "intents_exact": true,
+    "intents_covered": true,
+    "places": [
+     "src/requests/auth.py",
+     "src/requests/models.py",
+     "src/requests/sessions.py"
+    ],
+    "targeted": true,
+    "target_first": true,
+    "target_found": true,
+    "leaders": 1,
+    "leaders_listed": 1,
+    "leader_first": true,
+    "leading": [
+     "src/requests/models.py",
+     "tests/test_requests.py",
+     "src/requests/utils.py",
+     "src/requests/sessions.py",
+     "src/requests/adapters.py"
+    ],
+    "before": [
+     11,
+     12,
+     125,
+     108,
+     28
+    ],
+    "after": [
+     17,
+     6,
+     125,
+     108,
+     30
+    ],
+    "only_leads": 0,
+    "facts_before": [],
+    "facts_after": [],
+    "facts_read": 0,
+    "stopped_early": null,
+    "stop": "requirements_met",
+    "read": 40,
+    "first_seconds": 0.81,
+    "seconds": 1.27,
+    "failure": null
+   },
+   {
+    "key": "requests-24",
+    "asked": [
+     "changes_together"
+    ],
+    "planned": [
+     "changes_together"
+    ],
+    "outcome": "retrieved",
+    "intents_exact": true,
+    "intents_covered": true,
+    "places": [
+     "Pipfile"
+    ],
+    "targeted": true,
+    "target_first": true,
+    "target_found": true,
+    "leaders": 1,
+    "leaders_listed": 0,
+    "leader_first": false,
+    "leading": [
+     "Makefile",
+     "requirements.txt"
+    ],
+    "before": [
+     null,
+     null,
+     null,
+     null
+    ],
+    "after": [
+     null,
+     null,
+     null,
+     null
+    ],
+    "only_leads": 0,
+    "facts_before": [],
+    "facts_after": [],
+    "facts_read": 0,
+    "stopped_early": null,
+    "stop": "requirements_met",
+    "read": 7,
+    "first_seconds": 0.323,
+    "seconds": 0.367,
+    "failure": "retrieval"
+   },
+   {
+    "key": "requests-25",
+    "asked": [
+     "ownership"
+    ],
+    "planned": [
+     "ownership"
+    ],
+    "outcome": "retrieved",
+    "intents_exact": true,
+    "intents_covered": true,
+    "places": [
+     "src/requests/sessions.py"
+    ],
+    "targeted": true,
+    "target_first": true,
+    "target_found": true,
+    "leaders": 1,
+    "leaders_listed": 1,
+    "leader_first": true,
+    "leading": [
+     "Nate Prewitt",
+     "Joren Hammudoglu",
+     "aldbr",
+     "Sebastian Meyer",
+     "m0d3v"
+    ],
+    "before": [],
+    "after": [],
+    "only_leads": 0,
+    "facts_before": [],
+    "facts_after": [],
+    "facts_read": 0,
+    "stopped_early": null,
+    "stop": "requirements_met",
+    "read": 0,
+    "first_seconds": 0.153,
+    "seconds": 0.153,
+    "failure": null
+   },
+   {
+    "key": "requests-26",
+    "asked": [
+     "ownership"
+    ],
+    "planned": [
+     "ownership"
+    ],
+    "outcome": "retrieved",
+    "intents_exact": true,
+    "intents_covered": true,
+    "places": [
+     "src/requests/auth.py",
+     "src/requests/models.py",
+     "src/requests/sessions.py"
+    ],
+    "targeted": true,
+    "target_first": true,
+    "target_found": true,
+    "leaders": 2,
+    "leaders_listed": 2,
+    "leader_first": true,
+    "leading": [
+     "Nate Prewitt",
+     "Joren Hammudoglu",
+     "Nihaal",
+     "petar-iv",
+     "Kenneth Reitz"
+    ],
+    "before": [],
+    "after": [],
+    "only_leads": 0,
+    "facts_before": [],
+    "facts_after": [],
+    "facts_read": 0,
+    "stopped_early": null,
+    "stop": "requirements_met",
+    "read": 40,
+    "first_seconds": 0.358,
+    "seconds": 1.238,
+    "failure": null
+   },
+   {
+    "key": "requests-28",
+    "asked": [
+     "ownership"
+    ],
+    "planned": [
+     "ownership"
+    ],
+    "outcome": "retrieved",
+    "intents_exact": true,
+    "intents_covered": true,
+    "places": [],
+    "targeted": false,
+    "target_first": null,
+    "target_found": null,
+    "leaders": 2,
+    "leaders_listed": 2,
+    "leader_first": true,
+    "leading": [
+     "Kenneth Reitz",
+     "☿ Kenneth Reitz",
+     "Cory Benfield",
+     "Nate Prewitt",
+     "Ian Stapleton Cordasco"
+    ],
+    "before": [],
+    "after": [],
+    "only_leads": 0,
+    "facts_before": [],
+    "facts_after": [],
+    "facts_read": 0,
+    "stopped_early": null,
+    "stop": "requirements_met",
+    "read": 0,
+    "first_seconds": 0.244,
+    "seconds": 0.248,
+    "failure": null
+   },
+   {
+    "key": "requests-29",
+    "asked": [
+     "ownership"
+    ],
+    "planned": [
+     "ownership"
+    ],
+    "outcome": "retrieved",
+    "intents_exact": true,
+    "intents_covered": true,
+    "places": [
+     "docs/user/advanced.rst",
+     "docs/user/install.rst",
+     "docs/index.rst"
+    ],
+    "targeted": true,
+    "target_first": true,
+    "target_found": true,
+    "leaders": 2,
+    "leaders_listed": 2,
+    "leader_first": true,
+    "leading": [
+     "Kenneth Reitz",
+     "Cory Benfield",
+     "Kenneth Reitz",
+     "Jon Dufresne",
+     "Nate Prewitt"
+    ],
+    "before": [],
+    "after": [],
+    "only_leads": 0,
+    "facts_before": [],
+    "facts_after": [],
+    "facts_read": 0,
+    "stopped_early": null,
+    "stop": "requirements_met",
+    "read": 40,
+    "first_seconds": 0.219,
+    "seconds": 0.324,
+    "failure": null
+   }
+  ]
+ }
+}

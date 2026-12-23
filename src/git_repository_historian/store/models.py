@@ -263,6 +263,34 @@ class CommitMatch:
 
 
 @dataclass(frozen=True, slots=True)
+class Search:
+    text: str
+    phrase: bool = False
+    prefix: bool = False
+    any_word: bool = False
+
+
+class SearchOrder(StrEnum):
+    RELEVANCE = "relevance"
+    OLDEST = "oldest"
+    NEWEST = "newest"
+
+
+@dataclass(frozen=True, slots=True)
+class FileMatch:
+    commit: str
+    visibility: Visibility
+    old_path: PathKey | None
+    new_path: PathKey | None
+
+
+@dataclass(frozen=True, slots=True)
+class Ranked(Generic[T]):
+    items: tuple[T, ...]
+    cut: bool
+
+
+@dataclass(frozen=True, slots=True)
 class PathMatch:
     commit: str
     visibility: Visibility

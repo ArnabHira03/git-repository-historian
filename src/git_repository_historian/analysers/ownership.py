@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field, replace
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import Final
 
 from git_repository_historian.analysers.eligibility import Eligibility, eligibility
@@ -14,6 +14,7 @@ from git_repository_historian.analysers.models import (
     FileLineage,
     Owner,
     Ownership,
+    OwnershipBasis,
     Share,
     Weighted,
 )
@@ -24,6 +25,7 @@ from git_repository_historian.store.aggregates import ReadView
 from git_repository_historian.store.models import PathKey, Selection, Visibility
 
 REACHABLE: Final = frozenset({Visibility.REACHABLE})
+RECENT_DAYS: Final = 365
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,7 +120,7 @@ def _folder_touches(view: ReadView, selection: Selection) -> Iterator[_Touch]:
 
 
 def _owners(
-    accounts: dict[int, _Account], people: People, weigher: Weigher
+    accounts: dict[int, _Account], people: People, weigher: Weigher, basis: OwnershipBasis
 ) -> tuple[list[Owner], Weighted, Weighted]:
     merged: dict[str, _Account] = {}
     for identity, account in accounts.items():
@@ -139,13 +141,14 @@ def _owners(
         )
         for key, account in merged.items()
     ]
-    owners.sort(
-        key=lambda owner: (
-            -owner.commit_share.weighted,
-            -owner.commits.unweighted,
-            owner.person.key,
-        )
-    )
+    weighted = basis is OwnershipBasis.WEIGHTED
+
+    def position(owner: Owner) -> tuple[float, float, str]:
+        recent, counted = -owner.commit_share.weighted, -owner.commits.unweighted
+        first, second = (recent, counted) if weighted else (counted, recent)
+        return first, second, owner.person.key
+
+    owners.sort(key=position)
     return owners, commits, lines
 
 
@@ -168,11 +171,17 @@ def ownership(
     until: datetime | None = None,
     visibility: frozenset[Visibility] = REACHABLE,
     limit: int | None = None,
+    basis: OwnershipBasis = OwnershipBasis.WEIGHTED,
+    whole: bool = False,
 ) -> Ownership:
-    if (path is None) == (folder is None):
-        raise ValueError("ownership needs a path or a folder")
+    if [path is not None, folder is not None, whole].count(True) != 1:
+        raise ValueError("ownership needs a path, a folder or the whole repository")
     if limit is not None and limit < 0:
         raise ValueError("the limit cannot be negative")
+    newest = view.newest_author_seconds(visibility)
+    if basis is OwnershipBasis.RECENT and newest is not None:
+        window = datetime.fromtimestamp(newest, UTC) - timedelta(days=RECENT_DAYS)
+        since = window if since is None else max(since, window)
     lineage: FileLineage | None = None
     base = Selection(since=since, until=until, visibility=visibility)
     if path is not None:
@@ -186,7 +195,7 @@ def ownership(
         if lineage is not None
         else _folder_touches(view, allowed.selection)
     )
-    weigher = Weigher(view.newest_author_seconds(visibility), settings.half_life_days)
+    weigher = Weigher(newest, settings.half_life_days)
     accounts: dict[int, _Account] = {}
     commits: list[str] = []
     files_without_lines = 0
@@ -198,7 +207,7 @@ def ownership(
         (identity for identity in view.people() if identity.key in accounts),
         {identity: account.last_seconds for identity, account in accounts.items()},
     )
-    owners, commit_total, line_total = _owners(accounts, people, weigher)
+    owners, commit_total, line_total = _owners(accounts, people, weigher, basis)
     concentration = None
     if owners:
         concentration = Concentration(
@@ -220,4 +229,5 @@ def ownership(
         lineage,
         visibility != REACHABLE,
         evidence,
+        basis,
     )

@@ -22,24 +22,35 @@ from git_repository_historian.store.errors import SearchRequestError, ViewClosed
 from git_repository_historian.store.models import (
     AreaCommit,
     ChangeRow,
+    CodeSide,
     CommitChanges,
+    CommitMatch,
     CommitSize,
     Counted,
+    FileMatch,
     Identity,
     LeftOut,
     LineageRow,
     PathKey,
+    Ranked,
     Reference,
+    Search,
+    SearchOrder,
     Selection,
+    StoredCommit,
     TagRow,
     ViewState,
     Visibility,
 )
-from git_repository_historian.store.records import dump, from_blob, member, parse
+from git_repository_historian.store.records import Records, dump, from_blob, member, parse
+from git_repository_historian.store.search import check_limit, ranked_expression, to_seconds
 
 BATCH: Final = 2_000
 EVERYTHING: Final = Selection()
 _OBJECT_ID: Final = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
+_SHORT_ID: Final = re.compile(r"[0-9a-f]{7,64}")
+SEARCH_LIMIT: Final = 200
+REACHABLE: Final = frozenset({Visibility.REACHABLE})
 _MERGE: Final = "EXISTS (SELECT 1 FROM parents p WHERE p.commit_id = c.id AND p.position = 1)"
 _LISTED: Final = "(SELECT value FROM json_each(?))"
 _SHAS: Final = "(SELECT unhex(value) FROM json_each(?))"
@@ -49,11 +60,11 @@ _UNKNOWN: Final = "coalesce(json_extract(c.details, '$.changes_unknown'), 0)"
 _DETECTION: Final = "coalesce(json_extract(c.details, '$.rename_detection'), 'full')"
 _LINEAGE: Final = (ChangeKind.ADDED.value, ChangeKind.DELETED.value, ChangeKind.RENAMED.value)
 
-
-def _seconds(when: datetime) -> int:
-    if when.utcoffset() is None:
-        raise SearchRequestError("dates need a time zone")
-    return int(when.timestamp())
+_ORDERS: Final = {
+    SearchOrder.RELEVANCE: "bm25(code_search), c.author_seconds DESC, f.id DESC",
+    SearchOrder.OLDEST: "c.author_seconds, f.id",
+    SearchOrder.NEWEST: "c.author_seconds DESC, f.id DESC",
+}
 
 
 def _folder(text: str) -> str:
@@ -117,10 +128,11 @@ class _Filter:
 
 
 class ReadView:
-    __slots__ = ("_connection", "_keys", "_rows", "_state")
+    __slots__ = ("_connection", "_keys", "_records", "_rows", "_state")
 
-    def __init__(self, connection: sqlite3.Connection, state: ViewState) -> None:
+    def __init__(self, connection: sqlite3.Connection, state: ViewState, records: Records) -> None:
         self._connection: sqlite3.Connection | None = connection
+        self._records = records
         self._state = state
         self._keys: dict[int, PathKey] | None = None
         self._rows: dict[PathKey, list[int]] = {}
@@ -210,9 +222,9 @@ class ReadView:
             )
         times: list[Clause] = []
         if selection.since is not None:
-            times.append(("c.author_seconds >= ?", [_seconds(selection.since)]))
+            times.append(("c.author_seconds >= ?", [to_seconds(selection.since)]))
         if selection.until is not None:
-            times.append(("c.author_seconds <= ?", [_seconds(selection.until)]))
+            times.append(("c.author_seconds <= ?", [to_seconds(selection.until)]))
         kept: Clause = ("", [])
         if selection.leave_out_paths:
             kept = (
@@ -475,3 +487,110 @@ class ReadView:
         if selection.leave_out_authors:
             found.append(LeftOut.AUTHOR)
         return found
+
+    @staticmethod
+    def _bounds(
+        visibility: frozenset[Visibility], since: datetime | None, until: datetime | None
+    ) -> Clause:
+        clauses: list[Clause] = [
+            (f"c.visibility IN {_LISTED}", [dump(sorted(item.value for item in visibility))])
+        ]
+        if since is not None:
+            clauses.append(("c.author_seconds >= ?", [to_seconds(since)]))
+        if until is not None:
+            clauses.append(("c.author_seconds <= ?", [to_seconds(until)]))
+        return _joined(clauses)
+
+    def matching_messages(
+        self,
+        search: Search,
+        *,
+        visibility: frozenset[Visibility] = REACHABLE,
+        since: datetime | None = None,
+        until: datetime | None = None,
+        limit: int = SEARCH_LIMIT,
+    ) -> Ranked[CommitMatch]:
+        connection = self._reading()
+        where, values = self._bounds(visibility, since, until)
+        rows = connection.execute(
+            "SELECT c.sha, c.visibility FROM message_search s "  # noqa: S608
+            f"JOIN commits c ON c.id = s.rowid WHERE message_search MATCH ? AND {where} "
+            "ORDER BY bm25(message_search), c.author_seconds DESC, c.id DESC LIMIT ?",
+            (ranked_expression(search), *values, check_limit(limit) + 1),
+        ).fetchall()
+        return Ranked(
+            tuple(
+                CommitMatch(from_blob(row[0]), member(Visibility, row[1])) for row in rows[:limit]
+            ),
+            len(rows) > limit,
+        )
+
+    def matching_code(
+        self,
+        search: Search,
+        side: CodeSide = CodeSide.BOTH,
+        *,
+        visibility: frozenset[Visibility] = REACHABLE,
+        since: datetime | None = None,
+        until: datetime | None = None,
+        limit: int = SEARCH_LIMIT,
+        order: SearchOrder = SearchOrder.RELEVANCE,
+    ) -> Ranked[FileMatch]:
+        connection = self._reading()
+        expression = ranked_expression(search)
+        if side is not CodeSide.BOTH:
+            expression = f"{{{CodeSide(side).value}}} : ({expression})"
+        where, values = self._bounds(visibility, since, until)
+        rows = connection.execute(
+            "SELECT c.sha, c.visibility, f.old_path, f.new_path FROM code_search s "  # noqa: S608
+            "JOIN code_files f ON f.id = s.rowid JOIN commits c ON c.id = f.commit_id "
+            f"WHERE code_search MATCH ? AND {where} ORDER BY {_ORDERS[order]} LIMIT ?",
+            (expression, *values, check_limit(limit) + 1),
+        ).fetchall()
+        return Ranked(
+            tuple(
+                FileMatch(
+                    from_blob(row[0]),
+                    member(Visibility, row[1]),
+                    self._key(row[2]),
+                    self._key(row[3]),
+                )
+                for row in rows[:limit]
+            ),
+            len(rows) > limit,
+        )
+
+    def matching_paths(self, search: Search, *, limit: int = SEARCH_LIMIT) -> Ranked[PathKey]:
+        connection = self._reading()
+        rows = connection.execute(
+            "SELECT rowid FROM path_search WHERE path_search MATCH ? "
+            "ORDER BY bm25(path_search), rowid LIMIT ?",
+            (ranked_expression(search), check_limit(limit) + 1),
+        ).fetchall()
+        keys = (self._key(row[0]) for row in rows[:limit])
+        return Ranked(
+            tuple(dict.fromkeys(key for key in keys if key is not None)), len(rows) > limit
+        )
+
+    def load_commits(self, commits: Iterable[str]) -> tuple[StoredCommit, ...]:
+        self._reading()
+        asked = [_sha(commit) for commit in dict.fromkeys(commits)]
+        ids = self._records.ids(asked)
+        return tuple(self._records.load(ids[commit] for commit in asked if commit in ids))
+
+    def commits_starting(self, prefix: str, *, limit: int = SEARCH_LIMIT) -> Ranked[CommitMatch]:
+        connection = self._reading()
+        if not isinstance(prefix, str) or _SHORT_ID.fullmatch(prefix) is None:
+            raise SearchRequestError("a shortened commit ID needs 7 to 64 hexadecimal digits")
+        lowest = bytes.fromhex(prefix + "0" * (len(prefix) % 2))
+        highest = bytes.fromhex(prefix.ljust(64, "f"))
+        rows = connection.execute(
+            "SELECT sha, visibility FROM commits WHERE sha >= ? AND sha <= ? ORDER BY sha LIMIT ?",
+            (lowest, highest, check_limit(limit) + 1),
+        ).fetchall()
+        return Ranked(
+            tuple(
+                CommitMatch(from_blob(row[0]), member(Visibility, row[1])) for row in rows[:limit]
+            ),
+            len(rows) > limit,
+        )

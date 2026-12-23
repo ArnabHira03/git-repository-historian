@@ -8,13 +8,14 @@ import pytest
 from typer.testing import CliRunner
 
 from git_repository_historian import cli
-from git_repository_historian.analyse_command import NOTE_TEXTS, describe, plain
+from git_repository_historian.analyse_command import describe
 from git_repository_historian.analysers.models import (
     Exclusion,
     ModuleSplitDetail,
     NoteKind,
     RestructureDetail,
 )
+from git_repository_historian.command_common import NOTE_TEXTS, plain
 from git_repository_historian.store.models import PathKey
 from tests.conftest import TestRepo
 from tests.redaction.test_wrapper import token
