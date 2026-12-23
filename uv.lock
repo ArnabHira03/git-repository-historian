@@ -287,6 +287,7 @@ source = { editable = "." }
 dependencies = [
     { name = "detect-secrets" },
     { name = "openai" },
+    { name = "pydantic" },
     { name = "rich" },
     { name = "typer" },
 ]
@@ -302,6 +303,7 @@ dev = [
 requires-dist = [
     { name = "detect-secrets", specifier = "==1.5.0" },
     { name = "openai", specifier = ">=3.74" },
+    { name = "pydantic", specifier = ">=2.14.4" },
     { name = "rich", specifier = ">=13.7" },
     { name = "typer", specifier = ">=0.12" },
 ]
