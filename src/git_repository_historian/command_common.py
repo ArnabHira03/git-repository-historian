@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import fields, is_dataclass
 from datetime import UTC, date, datetime
 from enum import Enum
@@ -14,10 +14,12 @@ from rich.markup import escape
 
 from git_repository_historian.analysers.errors import AnalyserSettingsError
 from git_repository_historian.analysers.models import Share, Weighted
+from git_repository_historian.answerer.errors import AnswererError
 from git_repository_historian.redaction.errors import RedactionError
 from git_repository_historian.retriever.errors import RetrieverError
+from git_repository_historian.retriever.models import Intent
 from git_repository_historian.store.errors import StoreError
-from git_repository_historian.wording import UNSAFE
+from git_repository_historian.wording import INTENT_TEXTS, UNSAFE
 
 ERROR_EXIT: Final = 1
 INTERRUPTED_EXIT: Final = 130
@@ -25,6 +27,12 @@ DEFAULT_LIMIT: Final = 20
 SHORT: Final = 10
 
 
+QuestionArgument = Annotated[
+    str, typer.Argument(help="Question about the history, in plain words.")
+]
+QuestionPathOption = Annotated[
+    str | None, typer.Option("--path", help="File or folder the question is about.")
+]
 RepoOption = Annotated[Path, typer.Option("--repo", "-C", help="Top folder of the repository.")]
 SinceOption = Annotated[
     str | None, typer.Option("--since", help="Only commits from this date (ISO 8601).")
@@ -47,6 +55,7 @@ class RefusedError(Exception):
 REFUSALS: Final = (
     RefusedError,
     AnalyserSettingsError,
+    AnswererError,
     RetrieverError,
     StoreError,
     RedactionError,
@@ -68,14 +77,7 @@ def guarded(request: Callable[[], None]) -> None:
     errors = Console(stderr=True, highlight=False)
     try:
         request()
-    except (
-        RefusedError,
-        AnalyserSettingsError,
-        RetrieverError,
-        StoreError,
-        RedactionError,
-        ValueError,
-    ) as error:
+    except REFUSALS as error:
         errors.print(f"[bold red]Error:[/] {escape(str(error))}")
         raise typer.Exit(ERROR_EXIT) from None
     except KeyboardInterrupt:
@@ -125,6 +127,19 @@ def day_text(seconds: int | None) -> str:
 
 def short_commit(commit: str) -> str:
     return commit[:SHORT]
+
+
+def read_as(
+    intents: Iterable[Intent], assumed: bool, since: datetime | None, until: datetime | None
+) -> str:
+    text = " and ".join(INTENT_TEXTS[intent] for intent in intents)
+    if assumed:
+        text += " (assumed)"
+    if since is not None:
+        text += f", from {since.date().isoformat()}"
+    if until is not None:
+        text += f", up to {until.date().isoformat()}"
+    return text
 
 
 def show_hidden_rows(console: Console, shown: int, found: int, what: str) -> None:

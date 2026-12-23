@@ -11,10 +11,9 @@ import openai
 from openai.types.chat import ChatCompletion
 
 from git_repository_historian.llm.errors import Failure, ModelError
-from git_repository_historian.llm.models import Reply
+from git_repository_historian.llm.models import DEFAULT_MODEL, Reply
 
 ADDRESS: Final = "http://127.0.0.1:11434"
-MODEL: Final = "qwen3.5:4b"
 SECONDS: Final = 300.0
 MAXIMUM_OUTPUT: Final = 1024
 SEED: Final = 7
@@ -34,7 +33,7 @@ SENT_HEADERS: Final = frozenset(
 class OllamaModel:
     def __init__(
         self,
-        model: str = MODEL,
+        model: str = DEFAULT_MODEL,
         *,
         address: str = ADDRESS,
         seconds: float = SECONDS,

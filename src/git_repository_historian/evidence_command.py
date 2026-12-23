@@ -2,9 +2,8 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from pathlib import Path
-from typing import Annotated, Final
+from typing import Final
 
-import typer
 from rich.console import Console
 from rich.markup import escape
 from rich.table import Table
@@ -14,6 +13,8 @@ from git_repository_historian.command_common import (
     AllowOption,
     JsonOption,
     LimitOption,
+    QuestionArgument,
+    QuestionPathOption,
     RepoOption,
     SinceOption,
     UntilOption,
@@ -22,6 +23,7 @@ from git_repository_historian.command_common import (
     parse_date,
     percent_text,
     print_json,
+    read_as,
     short_commit,
     show_hidden_rows,
 )
@@ -29,7 +31,6 @@ from git_repository_historian.retriever.models import (
     EvidenceItem,
     Findings,
     Outcome,
-    QuestionPlan,
     Requirement,
     Retrieval,
     StopReason,
@@ -40,7 +41,6 @@ from git_repository_historian.store.models import StoredCommit
 from git_repository_historian.store.sync import IndexOptions
 from git_repository_historian.wording import (
     BASIS_TEXTS,
-    INTENT_TEXTS,
     NOTE_TEXTS,
     REQUIREMENT_TEXTS,
     note_text,
@@ -61,13 +61,10 @@ STOP_TEXTS: Final[Mapping[StopReason, str]] = {
 
 
 def evidence_command(
-    question: Annotated[str, typer.Argument(help="Question about the history, in plain words.")],
+    question: QuestionArgument,
     *,
     repo: RepoOption = Path("."),
-    path: Annotated[
-        str | None,
-        typer.Option("--path", help="File or folder the question is about."),
-    ] = None,
+    path: QuestionPathOption = None,
     since: SinceOption = None,
     until: UntilOption = None,
     limit: LimitOption = DEFAULT_LIMIT,
@@ -94,7 +91,7 @@ def evidence_command(
 
 
 def _show(console: Console, result: Retrieval, limit: int) -> None:
-    _line(console, f"[bold]Read as[/] {escape(_plan(result.plan))}")
+    _line(console, f"[bold]Read as[/] {escape(_plan(result))}")
     if result.outcome is Outcome.TARGET_NEEDED:
         _line(console, "Name a file, folder or topic to answer this.")
     elif result.not_found is not None:
@@ -221,15 +218,9 @@ def _finding_lines(finding: Findings) -> Iterable[str]:
         yield f"Change together inside {name}: {pairs}"
 
 
-def _plan(plan: QuestionPlan) -> str:
-    text = " and ".join(INTENT_TEXTS[intent] for intent in plan.intents)
-    if plan.assumed:
-        text += " (assumed)"
-    if plan.since is not None:
-        text += f", from {plan.since.date().isoformat()}"
-    if plan.until is not None:
-        text += f", up to {plan.until.date().isoformat()}"
-    return text
+def _plan(result: Retrieval) -> str:
+    plan = result.plan
+    return read_as(plan.intents, plan.assumed, plan.since, plan.until)
 
 
 def _subject(stored: StoredCommit) -> str:
