@@ -205,10 +205,21 @@ def _not_covered(
                 yield from _impossible(intent, None)
         return
     for item in signals:
-        covered = {need.intent for need in item.expected}
+        covered = {need.intent for need in item.expected if need.kind in REQUIREMENTS[need.intent]}
         for intent in plan.intents:
             if intent not in covered:
                 yield from _impossible(intent, item.target)
+        introducing = _introducing(plan)
+        if item.target is None and introducing is Intent.WHEN_CHANGED:
+            yield Expected(introducing, RequirementKind.INTRODUCTION, possible=False)
+
+
+def _introducing(plan: QuestionPlan) -> Intent | None:
+    if Intent.WHY_EXISTS in plan.intents:
+        return Intent.WHY_EXISTS
+    if plan.introduction and Intent.WHEN_CHANGED in plan.intents:
+        return Intent.WHEN_CHANGED
+    return None
 
 
 def _impossible(intent: Intent, target: Target | None) -> Iterator[Expected]:
@@ -399,11 +410,12 @@ class _Recipes:
             found.add(Family.STRUCTURE, (*_present(introduced), *_present(removed)))
 
     def _introduction(self, target: Target, introduced: str | None, found: _Signals) -> None:
-        if Intent.WHY_EXISTS in self._plan.intents:
+        intent = _introducing(self._plan)
+        if intent is not None:
             commits = _present(introduced)
             found.expected.append(
                 Expected(
-                    Intent.WHY_EXISTS,
+                    intent,
                     RequirementKind.INTRODUCTION,
                     target,
                     groups=(commits,) if commits else (),
