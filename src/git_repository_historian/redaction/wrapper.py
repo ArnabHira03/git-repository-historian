@@ -22,6 +22,7 @@ from git_repository_historian.redaction.lookup import find_paths
 from git_repository_historian.redaction.models import (
     IdentifierType,
     LookupFailure,
+    RedactedChosenCommit,
     RedactedCommit,
     RedactedPatchEntry,
     RedactedPatchResult,
@@ -282,6 +283,20 @@ class RedactingReader:
                 yield found
         finally:
             _safely(source.close)
+
+    def chosen_commits(
+        self, snapshot: RedactedSnapshot, commits: Sequence[str], *, seconds: float
+    ) -> tuple[RedactedChosenCommit, ...]:
+        _check_snapshot(snapshot, "chosen commits")
+
+        def read() -> tuple[RedactedChosenCommit, ...]:
+            stand_ins = StandIns(self._cleaner, snapshot)
+            current = stand_ins.snapshot(snapshot)
+            found = self._reader.chosen_commits(current, commits, seconds=seconds)
+            converter = Converter(self._cleaner, stand_ins.names)
+            return tuple([converter.chosen_commit(commit) for commit in found])
+
+        return _safely(read)
 
     def renew(self, commit: RedactedCommit) -> RedactedCommit:
         return _safely(lambda: Renewer(self._cleaner).commit(commit))

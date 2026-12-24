@@ -8,7 +8,9 @@ from typing import Final, Generic, TypeVar
 
 from git_repository_historian.models import (
     Certainty,
+    ChosenCommit,
     Commit,
+    CommitText,
     Completeness,
     FileChange,
     FilePatch,
@@ -42,7 +44,9 @@ from git_repository_historian.redaction.models import (
     Category,
     IdentifierType,
     RedactedCertainty,
+    RedactedChosenCommit,
     RedactedCommit,
+    RedactedCommitText,
     RedactedFileChange,
     RedactedFilePatch,
     RedactedGap,
@@ -296,6 +300,22 @@ class Converter:
             skipped=entry.skipped,
         )
 
+    def chosen_commit(self, commit: ChosenCommit) -> RedactedChosenCommit:
+        return RedactedChosenCommit(
+            seal=SEAL,
+            policy_version=self._cleaner.version,
+            sha=commit.sha,
+            reading=commit.reading,
+            text=None if commit.text is None else self._commit_text(commit.text),
+            reachability=commit.reachability,
+            gap=None if commit.gap is None else self._gap(commit.gap),
+        )
+
+    def _commit_text(self, text: CommitText) -> RedactedCommitText:
+        return RedactedCommitText(
+            seal=SEAL, author=self._person(text.author), message=self._message(text.message)
+        )
+
     def _note(self, reason: WithholdReason | None, field: str) -> None:
         if reason is not None and reason.is_failure:
             self._failures[reason, field] += 1
@@ -506,17 +526,15 @@ class Converter:
         )
 
     def _gaps(self, gaps: Iterable[Gap]) -> tuple[RedactedGap, ...]:
-        return tuple(
-            [
-                RedactedGap(
-                    seal=SEAL,
-                    cause=gap.cause,
-                    affected=self._label(gap.affected, "affected"),
-                    object_ids=gap.object_ids,
-                    limit=self._limit(gap.limit),
-                )
-                for gap in gaps
-            ]
+        return tuple([self._gap(gap) for gap in gaps])
+
+    def _gap(self, gap: Gap) -> RedactedGap:
+        return RedactedGap(
+            seal=SEAL,
+            cause=gap.cause,
+            affected=self._label(gap.affected, "affected"),
+            object_ids=gap.object_ids,
+            limit=self._limit(gap.limit),
         )
 
     def _warnings(self, warnings: Iterable[ReaderWarning]) -> tuple[RedactedWarning, ...]:
