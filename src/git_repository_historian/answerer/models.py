@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date, datetime
@@ -240,8 +241,11 @@ class Answer:
         if cited != {commit.sha for commit in self.commits if commit.cited}:
             raise ValueError("the cited commits are listed exactly")
         failed = {item.commit for item in self.citations.commits if item.result.failed}
-        altered = {(x.commit, x.number) for x in self.citations.quotes if x.result.failed}
+        checks = self.citations.quotes
+        altered = {(item.commit, item.number) for item in checks if item.result.failed}
+        allowed = Counter((x.commit, x.number) for x in checks if not x.result.failed)
+        shown = Counter((quote.commit, quote.number) for quote in self.reasons)
         if any(commit.sha in failed for commit in self.commits) or any(
-            (quote.commit, quote.number) in altered for quote in self.reasons
+            shown[place] > allowed[place] for place in altered
         ):
             raise ValueError("nothing that failed the check is shown")

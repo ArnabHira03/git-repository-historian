@@ -581,6 +581,11 @@ def test_a_shown_failure_is_refused(given: Answer) -> None:
     with pytest.raises(ValueError, match="failed the check"):
         replace(given, citations=Citations(quotes=(QuoteCheck(first, 2, DIFFERENT),)))
     replace(given, citations=Citations(quotes=(QuoteCheck(first, 1, DIFFERENT),)))
+    twice = (QuoteCheck(first, 2, DIFFERENT), QuoteCheck(first, 2, VERIFIED))
+    assert replace(given, citations=Citations(quotes=twice)).reasons == given.reasons
+    both = (*given.reasons, replace(given.reasons[0], text="Other."))
+    with pytest.raises(ValueError, match="failed the check"):
+        replace(given, reasons=both, citations=Citations(quotes=twice))
 
 
 def test_a_message_cut_by_the_reader(repo: TestRepo, store: Store) -> None:
