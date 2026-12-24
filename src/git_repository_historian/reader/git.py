@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from types import TracebackType
 
-from git_repository_historian.models import LimitKind
+from git_repository_historian.models import LimitKind, LimitRecord
 from git_repository_historian.reader._git_commands import (
     ALLOWED_SUBCOMMANDS,
     BATCH_CHECK_FORMAT,
@@ -72,6 +72,7 @@ from git_repository_historian.reader._git_input import (
 )
 from git_repository_historian.reader._git_process import (
     CancelToken,
+    Deadline,
     Execution,
     InputFilter,
     ProcessSpec,
@@ -80,6 +81,7 @@ from git_repository_historian.reader._git_process import (
 from git_repository_historian.reader.arguments import HEX_DIGITS
 from git_repository_historian.reader.errors import (
     GitFailureError,
+    LimitReachedError,
     NotARepositoryError,
     RepositoryError,
     RequestError,
@@ -103,6 +105,7 @@ __all__ = [
     "TEMPLATES",
     "BlameMode",
     "CancelToken",
+    "Deadline",
     "GitCommand",
     "GitExecutable",
     "GitResult",
@@ -588,6 +591,7 @@ class GitRunner:
         limits: Limits,
         safe_directories: tuple[str, ...],
         mailmap_blob: str | None = None,
+        deadline: Deadline | None = None,
         _slots: SlotPool | None = None,
     ) -> None:
         if not git_dir.is_absolute():
@@ -597,6 +601,7 @@ class GitRunner:
         self.limits = limits
         self.safe_directories = tuple(safe_directories)
         self.mailmap_blob = _check_mailmap_blob(mailmap_blob)
+        self.deadline = deadline
         self._env = build_environment(self.safe_directories)
         self._slots = _slots or SlotPool(limits.git_processes)
 
@@ -611,8 +616,31 @@ class GitRunner:
             limits=self.limits,
             safe_directories=self.safe_directories,
             mailmap_blob=blob,
+            deadline=self.deadline,
             _slots=self._slots,
         )
+
+    def within(self, deadline: Deadline) -> GitRunner:
+        return GitRunner(
+            self.git,
+            self.git_dir,
+            limits=self.limits,
+            safe_directories=self.safe_directories,
+            mailmap_blob=self.mailmap_blob,
+            deadline=deadline,
+            _slots=self._slots,
+        )
+
+    def _allowed(self, seconds: float, kind: LimitKind, operation: str) -> float:
+        if self.deadline is None:
+            return seconds
+        if self.deadline.passed:
+            raise LimitReachedError(
+                "no time is left for Git",
+                LimitRecord(kind, self.deadline.seconds, operation),
+                operation=operation,
+            )
+        return min(seconds, self.deadline.remaining)
 
     def argv(self, command: GitCommand) -> tuple[str | bytes, ...]:
         check_allowed(command)
@@ -657,7 +685,11 @@ class GitRunner:
             [self._spec(command)],
             operation=operation,
             limits=self.limits,
-            timeout=self.limits.command_seconds if timeout is None else timeout,
+            timeout=self._allowed(
+                self.limits.command_seconds if timeout is None else timeout,
+                time_limit_kind,
+                operation,
+            ),
             time_kind=time_limit_kind,
             max_output=self.limits.command_output_bytes if max_output is None else max_output,
             cancel=cancel,
@@ -689,7 +721,9 @@ class GitRunner:
             [self._spec(command)],
             operation=operation,
             limits=self.limits,
-            timeout=self.limits.bulk_seconds if timeout is None else timeout,
+            timeout=self._allowed(
+                self.limits.bulk_seconds if timeout is None else timeout, time_limit_kind, operation
+            ),
             time_kind=time_limit_kind,
             max_output=max_output,
             cancel=cancel,
@@ -723,7 +757,9 @@ class GitRunner:
             [self._spec(first), self._spec(second)],
             operation=operation,
             limits=self.limits,
-            timeout=self.limits.bulk_seconds if timeout is None else timeout,
+            timeout=self._allowed(
+                self.limits.bulk_seconds if timeout is None else timeout, time_limit_kind, operation
+            ),
             time_kind=time_limit_kind,
             max_output=self.limits.command_output_bytes if max_output is None else max_output,
             cancel=cancel,
