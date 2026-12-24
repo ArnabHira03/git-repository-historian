@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -9,9 +11,18 @@ import pytest
 from typer.testing import CliRunner
 
 from git_repository_historian import ask_command, cli
-from git_repository_historian.answerer.models import CitationStatus
+from git_repository_historian.answerer.models import (
+    Answer,
+    CitationResult,
+    Citations,
+    CitationStatus,
+    CommitCheck,
+    QuoteCheck,
+)
 from git_repository_historian.answerer.settings import AnswererSettings
-from git_repository_historian.ask_command import CITATION_TEXTS
+from git_repository_historian.ask_command import NO_SUPPORT, citation_text
+from git_repository_historian.citation_checker import check as checker
+from git_repository_historian.citation_checker.remove import REBUILD
 from git_repository_historian.llm import ollama as client
 from git_repository_historian.llm.models import DEFAULT_MODEL
 from tests.conftest import TestRepo
@@ -22,6 +33,7 @@ __all__ = ["ollama"]
 
 runner = CliRunner(env={"COLUMNS": "60"})
 WHY = "Why does engine.py exist?"
+MATCH_TWO = "Citations checked against Git: 2 commits match."
 BOTH = "Who owns a.py and what changes together with it?"
 REPLY = {
     "facts": [{"text": "The engine was added.", "commits": ["C1"]}],
@@ -83,7 +95,9 @@ def test_an_answer_is_shown_in_the_planned_order(repo: TestRepo, built: list[str
         for line in lines
     )
     assert f"Model: {DEFAULT_MODEL}, 0 s, 50 tokens read and 20 written." in lines
-    assert lines[-1] == "Citations not yet checked against Git."
+    text = "Citations checked against Git: 2 commits and 1 quote match."
+    assert lines[-1] == f"{text} {NO_SUPPORT}"
+    assert "not checked" not in output
     assert "Reason" not in lines and "Notes" not in lines
 
 
@@ -93,7 +107,15 @@ def test_json_holds_the_whole_answer(repo: TestRepo, built: list[str]) -> None:
     assert found["facts"] == [{"text": "The engine was added.", "commits": [built[0]]}]
     assert found["reasons"][0]["text"] == "It exists because of\nheavy load [now]."
     assert [commit["sha"] for commit in found["commits"]] == built
-    assert found["citations"]["status"] == "not_checked"
+    assert found["citations"] == {
+        "status": "checked",
+        "commits": [
+            {"commit": sha, "result": "verified", "reachability": "reachable"} for sha in built
+        ],
+        "quotes": [{"commit": built[0], "number": 2, "result": "verified"}],
+        "removed": 0,
+        "rules_changed": False,
+    }
 
 
 def test_no_reason_found_is_stated(repo: TestRepo, built: list[str], server: FakeOllama) -> None:
@@ -103,7 +125,7 @@ def test_no_reason_found_is_stated(repo: TestRepo, built: list[str], server: Fak
     assert code == 0, output
     assert "Reason\n- The evidence shown to the model gives no reason.\n" in output
     assert "Commits\nC1" in output
-    assert "Citations" not in output
+    assert output.splitlines()[-1] == f"{MATCH_TWO} {NO_SUPPORT}"
 
 
 def test_no_model_shows_the_key_commits(
@@ -114,6 +136,7 @@ def test_no_model_shows_the_key_commits(
     assert "No model was used" in output
     assert "Commits\nC1" in output
     assert "Facts" not in output and "Model:" not in output
+    assert output.splitlines()[-1] == f"{MATCH_TWO} {NO_SUPPORT}"
     assert server.received == []
 
 
@@ -138,7 +161,7 @@ def test_counted_parts_need_no_model(repo: TestRepo, server: FakeOllama) -> None
     assert "\nWho has the most history\n- " in output
     assert "\nWhat changes together\n- " in output
     assert re.search(r"- b\.py changed in 4 of the 4 .*\[C\d, C\d\]", output)
-    assert "Citations not yet checked" in output
+    assert "Citations checked against Git: " in output
     assert server.received == []
 
 
@@ -147,9 +170,11 @@ def test_not_found_and_target_needed(repo: TestRepo, built: list[str], server: F
     assert code == 0, output
     assert "Nothing in the history matches engin.py. 2 commits were searched." in output
     assert "Similar paths: engine.py" in output
+    assert "Citations" not in output
     code, output = run(repo, "Who has the most history?")
     assert code == 0, output
     assert "Name a file, folder or topic to answer this." in output
+    assert "Citations" not in output
     assert server.received == []
 
 
@@ -192,7 +217,7 @@ def test_settings_are_used_and_bad_ones_refused(
     assert "answerer.reply_tokens" in output
 
 
-@pytest.mark.parametrize("stage", ["retrieve", "answer"])
+@pytest.mark.parametrize("stage", ["retrieve", "answer", "check_citations"])
 def test_an_interrupted_question(
     repo: TestRepo, built: list[str], stage: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -235,5 +260,225 @@ def test_help_names_the_default_model() -> None:
     assert DEFAULT_MODEL in result.output
 
 
-def test_every_value_has_a_text() -> None:
-    assert CITATION_TEXTS.keys() == set(CitationStatus)
+Change = Callable[[Answer], Answer]
+
+
+def after_answering(monkeypatch: pytest.MonkeyPatch, change: Change) -> None:
+    real = ask_command.answer
+    monkeypatch.setattr(ask_command, "answer", lambda *given: change(real(*given)))
+
+
+def altered_quote(found: Answer) -> Answer:
+    [quote] = found.reasons
+    return replace(found, reasons=(replace(quote, text="canary quote"),))
+
+
+def altered_subject(found: Answer) -> Answer:
+    first, *others = found.commits
+    return replace(found, commits=(replace(first, subject="canary subject"), *others))
+
+
+@pytest.mark.parametrize("extra", [(), ("--json",)])
+@pytest.mark.parametrize("change", [altered_quote, altered_subject])
+def test_removed_text_is_shown_nowhere(
+    repo: TestRepo,
+    built: list[str],
+    change: Change,
+    extra: tuple[str, ...],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    after_answering(monkeypatch, change)
+    code, output = run(repo, WHY, *extra)
+    assert code == 0, output
+    assert "canary" not in output
+
+
+def test_a_removed_quote_is_reported(
+    repo: TestRepo, built: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    after_answering(monkeypatch, altered_quote)
+    code, output = run(repo, WHY)
+    assert code == 0, output
+    assert "- The engine was added. [C1]\n" in output
+    assert "Stated reason" not in output
+    assert "- 1 quote removed: the text differs in Git.\n" in output
+    assert f"- {REBUILD}\n" in output
+    assert output.splitlines()[-1] == (
+        "Citations checked against Git: 2 commits and 0 quotes match. "
+        f"1 statement was removed, see Notes. {NO_SUPPORT}"
+    )
+
+
+def test_a_removed_commit_takes_its_statements_along(
+    repo: TestRepo, built: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    after_answering(monkeypatch, altered_subject)
+    code, output = run(repo, WHY)
+    assert code == 0, output
+    assert "C1" not in output and "Facts" not in output and "Inference" not in output
+    assert f"Commits\nC2  {built[1][:10]}" in output
+    assert "3 statements were removed, see Notes." in output.splitlines()[-1]
+
+
+def test_the_line_stays_when_every_commit_is_removed(
+    repo: TestRepo, built: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def change(found: Answer) -> Answer:
+        return replace(found, commits=tuple(replace(x, subject="canary") for x in found.commits))
+
+    after_answering(monkeypatch, change)
+    code, output = run(repo, WHY, "--no-model")
+    assert code == 0, output
+    assert "Commits\n" not in output and "canary" not in output
+    assert output.splitlines()[-1] == (
+        "Citations checked against Git: 0 commits match. "
+        f"2 commits were removed, see Notes. {NO_SUPPORT}"
+    )
+
+
+def test_only_unchecked_commits_are_marked(
+    repo: TestRepo, built: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = checker.open_commits
+
+    def opened(*given: Any) -> Any:
+        source = real(*given)
+
+        class Partial:
+            policy_version = source.policy_version
+
+            def read(self, commits: Any, seconds: float, /) -> Any:
+                return tuple(x for x in source.read(commits, seconds) if x.sha != built[1])
+
+        return Partial()
+
+    monkeypatch.setattr(checker, "open_commits", opened)
+    code, output = run(repo, WHY)
+    assert code == 0, output
+    assert "- The engine was added. [C1]\n" in output
+    assert "- Load was [probably] high. [C1] [C2, not checked]\n" in output
+    assert output.splitlines()[-1] == (
+        "Citations partly checked against Git: 1 of 2 commits could not be checked. " + NO_SUPPORT
+    )
+
+
+def test_a_repository_lost_after_answering_never_fails_the_question(
+    repo: TestRepo, built: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def change(found: Answer) -> Answer:
+        (repo.path / ".git").rename(repo.path / "moved")
+        return found
+
+    after_answering(monkeypatch, change)
+    code, output = run(repo, WHY)
+    assert code == 0, output
+    assert "- The engine was added. [C1, not checked]\n" in output
+    assert "- Load was [probably] high. [C1, C2, not checked]\n" in output
+    assert 'heavy load [now]." [C1, not checked]\n' in output
+    assert "- 2 commits not checked against Git: " in output
+    assert output.splitlines()[-1] == "Citations could not be checked against Git."
+
+
+def test_an_unexpected_failure_never_fails_the_question(
+    repo: TestRepo, built: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(*_: Any) -> None:
+        raise RuntimeError("canary")
+
+    monkeypatch.setattr(checker, "open_commits", broken)
+    code, output = run(repo, WHY)
+    assert code == 0, output
+    assert output.splitlines()[-1] == "Citations could not be checked against Git."
+    assert "canary" not in output
+    assert as_json(repo, WHY)["citations"]["status"] == "not_checked"
+
+
+def test_an_interruption_while_git_is_read(
+    repo: TestRepo, built: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def stopped(*_: Any) -> None:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(checker, "open_commits", stopped)
+    code, output = run(repo, WHY)
+    assert code == 130
+    assert "Interrupted." in output and "The engine was added" not in output
+
+
+def test_the_checker_gets_the_repository_and_the_allowed_paths(
+    repo: TestRepo, built: list[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    given: list[tuple[Any, ...]] = []
+    real = checker.open_commits
+    monkeypatch.setattr(checker, "open_commits", lambda *x: given.append(x) or real(*x))
+    code, output = run(repo, WHY, "--no-model", "--allow-path", str(tmp_path))
+    assert code == 0, output
+    [(path, _, options)] = given
+    assert (path, options.allow_paths) == (repo.path, (tmp_path,))
+
+
+OK, HIDDEN = CitationResult.VERIFIED, CitationResult.VERIFIED_WITH_REDACTIONS
+GONE, OTHER = CitationResult.MISSING, CitationResult.DIFFERENT
+OPEN = CitationResult.UNCHECKED
+DONE, PARTLY = CitationStatus.CHECKED, CitationStatus.PARTLY_CHECKED
+
+
+@pytest.mark.parametrize(
+    ("status", "commits", "quotes", "removed", "text"),
+    [
+        (DONE, [OK], [], 0, "checked against Git: 1 commit matches."),
+        (DONE, [OK], [OK], 0, "checked against Git: 1 commit and 1 quote match."),
+        (DONE, [OK] * 5, [OK, HIDDEN], 0, "checked against Git: 5 commits and 2 quotes match."),
+        (DONE, [HIDDEN, OK], [], 0, "checked against Git: 2 commits match."),
+        (
+            DONE,
+            [OK] * 4 + [GONE],
+            [OK, GONE],
+            2,
+            "checked against Git: 4 commits and 1 quote match. "
+            "2 statements were removed, see Notes.",
+        ),
+        (
+            DONE,
+            [OK, OTHER],
+            [],
+            0,
+            "checked against Git: 1 commit matches. 1 commit was removed, see Notes.",
+        ),
+        (
+            PARTLY,
+            [OPEN] * 3 + [OK] * 2,
+            [OPEN],
+            0,
+            "partly checked against Git: 3 of 5 commits could not be checked.",
+        ),
+        (
+            PARTLY,
+            [OPEN, GONE],
+            [],
+            1,
+            "partly checked against Git: 1 of 2 commits could not be checked. "
+            "1 statement was removed, see Notes.",
+        ),
+    ],
+)
+def test_the_last_line(
+    status: CitationStatus,
+    commits: list[CitationResult],
+    quotes: list[CitationResult],
+    removed: int,
+    text: str,
+) -> None:
+    found = Citations(
+        status,
+        tuple(CommitCheck(str(number), result) for number, result in enumerate(commits)),
+        tuple(QuoteCheck("0", number, result) for number, result in enumerate(quotes)),
+        removed,
+    )
+    assert citation_text(found) == f"Citations {text} {NO_SUPPORT}"
+
+
+def test_every_status_has_its_own_text() -> None:
+    texts = {citation_text(Citations(status)) for status in CitationStatus}
+    assert len(texts) == len(CitationStatus)
+    assert citation_text(Citations()) == "Citations could not be checked against Git."
