@@ -1,4 +1,4 @@
-<p><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ArnabHira03/ArnabHira03/river/historian-banner-dark.svg"><img src="https://raw.githubusercontent.com/ArnabHira03/ArnabHira03/river/historian-banner-light.svg" width="100%" alt="Historian"></picture></p>
+
 
 Ask a Git repository why something is the way it is, and get an answer that cites its commits.
 
