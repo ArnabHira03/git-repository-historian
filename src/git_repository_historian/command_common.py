@@ -1,10 +1,9 @@
 from __future__ import annotations
 
 import json
-import re
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import fields, is_dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from enum import Enum
 from pathlib import Path
 from typing import Annotated, Any, Final
@@ -14,33 +13,26 @@ from rich.console import Console
 from rich.markup import escape
 
 from git_repository_historian.analysers.errors import AnalyserSettingsError
-from git_repository_historian.analysers.models import NoteKind, Person, Share, Weighted
+from git_repository_historian.analysers.models import Share, Weighted
+from git_repository_historian.answerer.errors import AnswererError
 from git_repository_historian.redaction.errors import RedactionError
 from git_repository_historian.retriever.errors import RetrieverError
+from git_repository_historian.retriever.models import Intent
 from git_repository_historian.store.errors import StoreError
-from git_repository_historian.store.models import PathKey
+from git_repository_historian.wording import INTENT_TEXTS, UNSAFE
 
 ERROR_EXIT: Final = 1
 INTERRUPTED_EXIT: Final = 130
 DEFAULT_LIMIT: Final = 20
 SHORT: Final = 10
 
-NOTE_TEXTS: Final[Mapping[NoteKind, str]] = {
-    NoteKind.HISTORY_INCOMPLETE: "The index does not hold the whole history.",
-    NoteKind.OUTDATED: "The index may be out of date.",
-    NoteKind.LAST_UPDATE_FAILED: "The last update of the index failed.",
-    NoteKind.CHANGES_UNKNOWN: "Commits whose changed files are unknown: {count}.",
-    NoteKind.CHANGES_CUT: "Commits whose list of changed files was cut short: {count}.",
-    NoteKind.RENAMES_LIMITED: "Commits with limited rename detection: {count}.",
-    NoteKind.LINE_COUNTS_MISSING: "Commits without line counts for some files: {count}.",
-    NoteKind.RECREATED: "The file was deleted and created again {count} times.",
-    NoteKind.PATH_GONE: "The file no longer exists.",
-    NoteKind.TOO_FEW_COMMITS: "Too few eligible commits to run: {count}.",
-    NoteKind.LINES_UNCHECKED: "Too few commits with line counts to check lines: {count}.",
-    NoteKind.NO_SPREAD_LINES: "Commit sizes in lines do not vary, so only the minimum applies.",
-    NoteKind.NO_SPREAD_FILES: "Commit sizes in files do not vary, so only the minimum applies.",
-}
 
+QuestionArgument = Annotated[
+    str, typer.Argument(help="Question about the history, in plain words.")
+]
+QuestionPathOption = Annotated[
+    str | None, typer.Option("--path", help="File or folder the question is about.")
+]
 RepoOption = Annotated[Path, typer.Option("--repo", "-C", help="Top folder of the repository.")]
 SinceOption = Annotated[
     str | None, typer.Option("--since", help="Only commits from this date (ISO 8601).")
@@ -56,11 +48,6 @@ AllowOption = Annotated[
 ]
 
 
-_UNSAFE: Final = re.compile(
-    "[\x00-\x08\x0b-\x1f\x7f-\x9f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]"
-)
-
-
 class RefusedError(Exception):
     pass
 
@@ -68,15 +55,12 @@ class RefusedError(Exception):
 REFUSALS: Final = (
     RefusedError,
     AnalyserSettingsError,
+    AnswererError,
     RetrieverError,
     StoreError,
     RedactionError,
     ValueError,
 )
-
-
-def visible(text: str) -> str:
-    return _UNSAFE.sub("\N{REPLACEMENT CHARACTER}", text)
 
 
 def parse_date(text: str | None, name: str) -> datetime | None:
@@ -93,14 +77,7 @@ def guarded(request: Callable[[], None]) -> None:
     errors = Console(stderr=True, highlight=False)
     try:
         request()
-    except (
-        RefusedError,
-        AnalyserSettingsError,
-        RetrieverError,
-        StoreError,
-        RedactionError,
-        ValueError,
-    ) as error:
+    except REFUSALS as error:
         errors.print(f"[bold red]Error:[/] {escape(str(error))}")
         raise typer.Exit(ERROR_EXIT) from None
     except KeyboardInterrupt:
@@ -122,7 +99,7 @@ def plain(value: Any) -> Any:
         return [plain(item) for item in value]
     if isinstance(value, frozenset | set):
         return sorted((plain(item) for item in value), key=repr)
-    if isinstance(value, datetime):
+    if isinstance(value, date):
         return value.isoformat()
     if isinstance(value, Path):
         return str(value)
@@ -131,19 +108,7 @@ def plain(value: Any) -> Any:
 
 def print_json(result: Any) -> None:
     text = json.dumps(plain(result), indent=2, ensure_ascii=False)
-    typer.echo(_UNSAFE.sub(lambda found: f"\\u{ord(found[0]):04x}", text))
-
-
-def path_text(path: PathKey | None) -> str:
-    if path is None:
-        return "-"
-    if path.text is None:
-        return f"hidden path {path.fingerprint}"
-    return visible(path.text)
-
-
-def person_text(person: Person) -> str:
-    return visible(person.name or person.email or f"person {person.key}")
+    typer.echo(UNSAFE.sub(lambda found: f"\\u{ord(found[0]):04x}", text))
 
 
 def count_text(value: Weighted) -> str:
@@ -162,6 +127,19 @@ def day_text(seconds: int | None) -> str:
 
 def short_commit(commit: str) -> str:
     return commit[:SHORT]
+
+
+def read_as(
+    intents: Iterable[Intent], assumed: bool, since: datetime | None, until: datetime | None
+) -> str:
+    text = " and ".join(INTENT_TEXTS[intent] for intent in intents)
+    if assumed:
+        text += " (assumed)"
+    if since is not None:
+        text += f", from {since.date().isoformat()}"
+    if until is not None:
+        text += f", up to {until.date().isoformat()}"
+    return text
 
 
 def show_hidden_rows(console: Console, shown: int, found: int, what: str) -> None:

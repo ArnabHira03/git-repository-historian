@@ -309,6 +309,19 @@ _ACTIONS: Final = _compiled(
     r"\b(?:change|changed|added|introduced?|removed|deleted|renamed|replaced|dropped|moved|modified"
     r"|updated|rewritten|refactored|reverted|fixed|touched)\b"
 )
+_INTRODUCED: Final = _compiled(
+    r"(?:\b(?:when\s+(?:did|was|were|has|have|had|exactly)|since\s+when|how\s+long\s+ago"
+    r"|at\s+(?:what|which)\s+point|(?:what|which)\s+(?:release|version|year|month|date"
+    r"|commits?|pr|pull\s+request)|who)\b[^?!,;\n]{0,200}?(?<!re-)|\bwhat\s+(?:first\s+)?)"
+    r"\b(?:introduced?|add(?:ed)?|created?|written|built|appear(?:ed)?|arrived?|land(?:ed)?)\b"
+)
+_CONTRIBUTION_TEXT: Final = """
+contribute contributed contributes contributing contribution contributions contributor
+contributors big biggest large largest leading main major
+"""
+_CONTRIBUTION: Final = frozenset(_CONTRIBUTION_TEXT.split())
+_CONTRIBUTED: Final = _compiled(r"\b(?:contribut(?:e[sd]?|ing|ions?|ors?)|most\s+commits)\b")
+_POINTING: Final = _compiled(r"\b(?:it|its|this|that|these|those|them|here|there)\b")
 
 
 @dataclass(slots=True)
@@ -353,8 +366,14 @@ def interpret(question: str) -> QuestionPlan:
     text = _take_tokens(text, found)
     basis = _basis(text)
     whole = _WHOLE.search(text) is not None
+    introduced = _INTRODUCED.search(text) is not None
+    contributed = _CONTRIBUTED.search(text) is not None
+    pointing = _POINTING.search(text) is not None
     intents, text = _take_intents(text)
     words = _words(text, weak=not whole and not (found.paths or found.names or found.phrases))
+    if Intent.OWNERSHIP in intents and contributed and _CONTRIBUTION.issuperset(words):
+        words = ()
+        whole = whole or not (pointing or found.commits)
     return QuestionPlan(
         intents=intents or (Intent.WHY_EXISTS,),
         assumed=not intents,
@@ -367,6 +386,7 @@ def interpret(question: str) -> QuestionPlan:
         until=until,
         basis=basis if Intent.OWNERSHIP in intents else OwnershipBasis.WEIGHTED,
         whole=whole and not (words or found.paths or found.names or found.phrases),
+        introduction=introduced and Intent.WHEN_CHANGED in intents,
     )
 
 
@@ -380,6 +400,8 @@ def check_plan(plan: QuestionPlan) -> QuestionPlan:
         raise QuestionError("the question plan has an unknown ownership ranking")
     if type(plan.whole) is not bool:
         raise QuestionError("the question plan must say whether the whole repository is meant")
+    if type(plan.introduction) is not bool:
+        raise QuestionError("the question plan must say whether the introduction is asked for")
     if type(plan.assumed) is not bool:
         raise QuestionError("the question plan must say whether the intent was assumed")
     if not isinstance(plan.supplied, frozenset) or not all(

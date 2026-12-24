@@ -2,98 +2,69 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from pathlib import Path
-from typing import Annotated, Final
+from typing import Final
 
-import typer
 from rich.console import Console
 from rich.markup import escape
 from rich.table import Table
 
-from git_repository_historian.analysers.models import OwnershipBasis
 from git_repository_historian.command_common import (
     DEFAULT_LIMIT,
-    NOTE_TEXTS,
     AllowOption,
     JsonOption,
     LimitOption,
+    QuestionArgument,
+    QuestionPathOption,
     RepoOption,
     SinceOption,
     UntilOption,
     count_text,
     guarded,
     parse_date,
-    path_text,
     percent_text,
-    person_text,
     print_json,
+    read_as,
     short_commit,
     show_hidden_rows,
-    visible,
 )
 from git_repository_historian.retriever.models import (
     EvidenceItem,
     Findings,
-    Intent,
-    Note,
-    NoteKind,
     Outcome,
-    QuestionPlan,
     Requirement,
-    RequirementKind,
     Retrieval,
     StopReason,
-    Target,
-    TargetKind,
     Verification,
 )
 from git_repository_historian.retriever.retrieve import retrieve
 from git_repository_historian.store.models import StoredCommit
 from git_repository_historian.store.sync import IndexOptions
+from git_repository_historian.wording import (
+    BASIS_TEXTS,
+    NOTE_TEXTS,
+    REQUIREMENT_TEXTS,
+    note_text,
+    path_text,
+    person_text,
+    target_text,
+    visible,
+)
 
 LISTED: Final = 3
 
-INTENT_TEXTS: Final[Mapping[Intent, str]] = {
-    Intent.WHY_EXISTS: "why it exists",
-    Intent.WHEN_CHANGED: "when and why it changed",
-    Intent.EVOLUTION: "how it evolved",
-    Intent.CHANGES_TOGETHER: "what changes together",
-    Intent.OWNERSHIP: "who has the most history",
-}
-REQUIREMENT_TEXTS: Final[Mapping[RequirementKind, str]] = {
-    RequirementKind.INTRODUCTION: "introducing commit",
-    RequirementKind.REASON: "possible reason",
-    RequirementKind.TOP_EVENTS: "main events",
-    RequirementKind.STRUCTURE_EVENTS: "structural events",
-    RequirementKind.SHARED_COMMITS: "shared commits of partner files",
-    RequirementKind.OWNERSHIP_RESULT: "ownership result",
-}
 STOP_TEXTS: Final[Mapping[StopReason, str]] = {
     StopReason.REQUIREMENTS_MET: "every requirement was met",
     StopReason.CANDIDATES_RAN_OUT: "there were no more commits to read",
     StopReason.COMMIT_LIMIT: "the commit limit was reached",
     StopReason.TIME_LIMIT: "the time limit was reached",
 }
-RETRIEVER_NOTE_TEXTS: Final[Mapping[NoteKind, str]] = {
-    NoteKind.POLICY_CHANGED: "The redaction rules changed after the index was read.",
-    NoteKind.SEARCH_CUT: (
-        "A search{target} matched more than {count} commits, so some are left out."
-    ),
-    NoteKind.MERGE_CODE_NOT_SEARCHED: "Merges whose own code was not searched: {count}.",
-    NoteKind.WHOLE_FILE: "Findings{target} cover {count} whole files, not only the topic.",
-    NoteKind.NO_TOPIC_FILES: "No file represents{target} well enough to analyse.",
-    NoteKind.NAME_NOT_FOUND: "Nothing in the history matches {asked}.",
-    NoteKind.RENAMED: "{asked} is now called{target}.",
-}
 
 
 def evidence_command(
-    question: Annotated[str, typer.Argument(help="Question about the history, in plain words.")],
+    question: QuestionArgument,
     *,
     repo: RepoOption = Path("."),
-    path: Annotated[
-        str | None,
-        typer.Option("--path", help="File or folder the question is about."),
-    ] = None,
+    path: QuestionPathOption = None,
     since: SinceOption = None,
     until: UntilOption = None,
     limit: LimitOption = DEFAULT_LIMIT,
@@ -120,7 +91,7 @@ def evidence_command(
 
 
 def _show(console: Console, result: Retrieval, limit: int) -> None:
-    _line(console, f"[bold]Read as[/] {escape(_plan(result.plan))}")
+    _line(console, f"[bold]Read as[/] {escape(_plan(result))}")
     if result.outcome is Outcome.TARGET_NEEDED:
         _line(console, "Name a file, folder or topic to answer this.")
     elif result.not_found is not None:
@@ -222,13 +193,6 @@ def _requirements(requirements: Iterable[Requirement]) -> Table:
     return table
 
 
-BASIS_TEXTS: Final = {
-    OwnershipBasis.WEIGHTED: "recent work counts more",
-    OwnershipBasis.RECENT: "last year of history only",
-    OwnershipBasis.ALL_TIME: "all of history counts equally",
-}
-
-
 def _finding_lines(finding: Findings) -> Iterable[str]:
     name = "the repository" if finding.target is None else target_text(finding.target)
     if finding.representative is not None:
@@ -254,34 +218,9 @@ def _finding_lines(finding: Findings) -> Iterable[str]:
         yield f"Change together inside {name}: {pairs}"
 
 
-def target_text(target: Target) -> str:
-    if target.path is not None:
-        return path_text(target.path)
-    text = visible(target.text or "")
-    if target.kind is TargetKind.FOLDER:
-        return f"{text}/"
-    return f'{target.kind.value} "{text}"'
-
-
-def note_text(note: Note) -> str:
-    target = "" if note.target is None else target_text(note.target)
-    if target:
-        plain = note.kind in (NoteKind.RENAMED, NoteKind.NO_TOPIC_FILES)
-        target = f" {target}" if plain else f" for {target}"
-    return RETRIEVER_NOTE_TEXTS[note.kind].format(
-        count=note.count, target=target, asked=note.asked or "the name"
-    )
-
-
-def _plan(plan: QuestionPlan) -> str:
-    text = " and ".join(INTENT_TEXTS[intent] for intent in plan.intents)
-    if plan.assumed:
-        text += " (assumed)"
-    if plan.since is not None:
-        text += f", from {plan.since.date().isoformat()}"
-    if plan.until is not None:
-        text += f", up to {plan.until.date().isoformat()}"
-    return text
+def _plan(result: Retrieval) -> str:
+    plan = result.plan
+    return read_as(plan.intents, plan.assumed, plan.since, plan.until)
 
 
 def _subject(stored: StoredCommit) -> str:

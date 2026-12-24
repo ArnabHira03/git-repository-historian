@@ -15,8 +15,9 @@ from git_repository_historian.analysers.models import (
     NoteKind,
     RestructureDetail,
 )
-from git_repository_historian.command_common import NOTE_TEXTS, plain
+from git_repository_historian.command_common import plain
 from git_repository_historian.store.models import PathKey
+from git_repository_historian.wording import NOTE_TEXTS
 from tests.conftest import TestRepo
 from tests.redaction.test_wrapper import token
 

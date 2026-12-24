@@ -12,6 +12,7 @@ from rich.markup import escape
 from rich.table import Table
 
 from git_repository_historian.analyse_command import analyse_app
+from git_repository_historian.ask_command import ask_command
 from git_repository_historian.evidence_command import evidence_command
 from git_repository_historian.models import (
     BaselineResult,
@@ -74,6 +75,8 @@ app.add_typer(analyse_app, name="analyse")
 app.command("evidence", help="Find and check the commits that bear on a question.")(
     evidence_command
 )
+
+app.command("ask", help="Answer a question about the history, citing commits.")(ask_command)
 
 
 @app.callback()
