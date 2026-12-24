@@ -51,6 +51,7 @@ from git_repository_historian.wording import (
 )
 
 LISTED: Final = 3
+INTERNAL: Final = frozenset({"repository_id", "policy_version"})
 
 STOP_TEXTS: Final[Mapping[StopReason, str]] = {
     StopReason.REQUIREMENTS_MET: "every requirement was met",
@@ -83,7 +84,7 @@ def evidence_command(
                 options=IndexOptions(allow_paths=tuple(allow_path or ())),
             )
         if as_json:
-            print_json(result)
+            print_json(result, leave_out=INTERNAL)
         else:
             _show(Console(highlight=False), result, limit)
 

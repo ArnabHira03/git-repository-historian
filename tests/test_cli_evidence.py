@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import dataclasses
 import json
 import re
 from pathlib import Path
@@ -9,12 +10,13 @@ import pytest
 from typer.testing import CliRunner
 
 from git_repository_historian import cli, evidence_command
-from git_repository_historian.evidence_command import STOP_TEXTS
+from git_repository_historian.evidence_command import INTERNAL, STOP_TEXTS
 from git_repository_historian.retriever.models import (
     Intent,
     Note,
     NoteKind,
     RequirementKind,
+    Retrieval,
     StopReason,
     Target,
     TargetKind,
@@ -81,6 +83,16 @@ def test_limit_only_changes_the_rows_shown(repo: TestRepo, built: list[str]) -> 
     assert "Showing 2 of 5 commits" in output
     assert "Tune 2" not in output
     assert len(as_json(repo, WHY, "--limit", "2")["items"]) == 5
+
+
+@pytest.mark.parametrize("question", [WHY, "Why does engin.py exist?", "Who has the most history?"])
+def test_output_leaves_out_internal_values(repo: TestRepo, built: list[str], question: str) -> None:
+    names = {item.name for item in dataclasses.fields(Retrieval)}
+    assert names > INTERNAL
+    assert as_json(repo, question).keys() == names - INTERNAL
+    for extra in ((), ("--json",)):
+        _, output = evidence(repo, question, *extra)
+        assert "repository_id" not in output
 
 
 def test_json_holds_the_whole_result(repo: TestRepo, built: list[str]) -> None:

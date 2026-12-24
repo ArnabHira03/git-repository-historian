@@ -35,7 +35,14 @@ def item(**values: Any) -> EvidenceItem:
 def retrieval(outcome: Outcome, **values: Any) -> Retrieval:
     plan = QuestionPlan((Intent.WHY_EXISTS,))
     return Retrieval(
-        "why is SECRET here", outcome, plan, cast(IndexState, None), Stamp("d", 1), **values
+        "why is SECRET here",
+        outcome,
+        plan,
+        cast(IndexState, None),
+        Stamp("d", 1),
+        "0" * 32,
+        "local-1",
+        **values,
     )
 
 

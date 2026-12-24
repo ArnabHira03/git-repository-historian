@@ -106,8 +106,11 @@ def plain(value: Any) -> Any:
     return value
 
 
-def print_json(result: Any) -> None:
-    text = json.dumps(plain(result), indent=2, ensure_ascii=False)
+def print_json(result: Any, *, leave_out: frozenset[str] = frozenset()) -> None:
+    shown = plain(result)
+    if leave_out:
+        shown = {name: value for name, value in shown.items() if name not in leave_out}
+    text = json.dumps(shown, indent=2, ensure_ascii=False)
     typer.echo(UNSAFE.sub(lambda found: f"\\u{ord(found[0]):04x}", text))
 
 

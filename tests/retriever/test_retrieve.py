@@ -75,6 +75,49 @@ def test_a_question_gives_verified_evidence(repo: TestRepo, ask: Ask) -> None:
     assert found.state.history_complete and found.stamp.revision >= 0
 
 
+def origin(store: Store) -> tuple[str, str]:
+    with store.open() as index:
+        return index.repository_id, index.policy_version
+
+
+@pytest.mark.parametrize(
+    ("question", "outcome"),
+    [
+        ("Why does engine.py exist?", Outcome.RETRIEVED),
+        ("Why does engin.py exist?", Outcome.NOT_FOUND),
+        ("Who has the most history?", Outcome.TARGET_NEEDED),
+    ],
+)
+def test_every_outcome_names_the_index_it_came_from(
+    repo: TestRepo, store: Store, ask: Ask, question: str, outcome: Outcome
+) -> None:
+    history(repo)
+    found = ask(question)
+    assert found.outcome is outcome
+    assert (found.repository_id, found.policy_version) == origin(store)
+    assert store.repository_keys == [found.repository_id]
+
+
+def test_an_empty_repository_names_its_index(store: Store, ask: Ask) -> None:
+    found = ask("How has the architecture evolved?")
+    assert found.repository_id and found.policy_version
+    assert (found.repository_id, found.policy_version) == origin(store)
+
+
+def test_the_named_index_opens_the_same_reader(repo: TestRepo, store: Store, ask: Ask) -> None:
+    history(repo)
+    first, second = ask("Why does engine.py exist?"), ask("Why does other.py exist?")
+    assert first.repository_id == second.repository_id
+    reader = RedactingReader(
+        repo.path,
+        repository_id=first.repository_id,
+        key_folder=store.options.key_folder,
+        settings_folder=store.options.settings_folder,
+    )
+    assert reader.policy_version == first.policy_version
+    assert store.repository_keys == [first.repository_id]
+
+
 def test_a_misspelt_name_is_not_found(repo: TestRepo, ask: Ask) -> None:
     history(repo)
     found = ask("Why does engin.py exist?")
@@ -171,7 +214,9 @@ def test_merges_leave_a_note(repo: TestRepo, ask: Ask) -> None:
     assert ask("Who has the most history?").notes == ()
 
 
-def test_a_different_policy_is_noted(repo: TestRepo, ask: Ask, monkeypatch: Any) -> None:
+def test_a_different_policy_is_noted(
+    repo: TestRepo, store: Store, ask: Ask, monkeypatch: Any
+) -> None:
     history(repo)
     opening = module.open_patches
 
@@ -187,6 +232,7 @@ def test_a_different_policy_is_noted(repo: TestRepo, ask: Ask, monkeypatch: Any)
     monkeypatch.setattr(module, "open_patches", changed)
     found = ask("Why does engine.py exist?")
     assert [note.kind for note in found.notes] == [NoteKind.POLICY_CHANGED]
+    assert (found.repository_id, found.policy_version) == origin(store)
 
 
 def test_an_outdated_index_gives_unknown(
