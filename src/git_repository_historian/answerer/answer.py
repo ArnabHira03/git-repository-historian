@@ -20,7 +20,13 @@ from git_repository_historian.answerer.models import (
     Selection,
     Writing,
 )
-from git_repository_historian.answerer.prompt import build, model_intents, one_line, room
+from git_repository_historian.answerer.prompt import (
+    build,
+    model_intents,
+    one_line,
+    room,
+    subject_line,
+)
 from git_repository_historian.answerer.reply import check_reply
 from git_repository_historian.answerer.selection import select
 from git_repository_historian.answerer.settings import AnswererSettings
@@ -135,8 +141,7 @@ def _explained(written: Explanation) -> set[str]:
 
 def _listed(label: str, stored: StoredCommit, cited: bool) -> AnswerCommit:
     commit = stored.commit
-    lines = commit.message.text.strip().splitlines()
-    subject = one_line(lines[0]) if lines else ""
+    subject = subject_line(commit.message.text)
     return AnswerCommit(label, commit.sha, commit.author.when.date(), subject, cited)
 
 

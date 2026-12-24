@@ -257,6 +257,8 @@ class Retrieval:
     plan: QuestionPlan = field(repr=False)
     state: IndexState
     stamp: Stamp
+    repository_id: str
+    policy_version: str
     searched: tuple[Candidate, ...] = ()
     not_searched: tuple[Candidate, ...] = ()
     items: tuple[EvidenceItem, ...] = ()

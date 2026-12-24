@@ -2,7 +2,11 @@ from __future__ import annotations
 
 import pytest
 
-from git_repository_historian.answerer.sentences import says_something, sentences_in
+from git_repository_historian.answerer.sentences import (
+    complete_sentences,
+    says_something,
+    sentences_in,
+)
 
 
 @pytest.mark.parametrize(
@@ -43,3 +47,11 @@ def test_messages_that_say_nothing(message: str) -> None:
 )
 def test_messages_that_say_something(message: str) -> None:
     assert says_something(message)
+
+
+def test_a_cut_message_loses_only_its_last_sentence() -> None:
+    texts = ("One.", "Two.", "Thr")
+    assert complete_sentences(texts, cut=False) == texts
+    assert complete_sentences(texts, cut=True) == ("One.", "Two.")
+    assert complete_sentences(("Onl",), cut=True) == ()
+    assert complete_sentences((), cut=True) == ()

@@ -11,6 +11,7 @@ from git_repository_historian.answerer.answer import KEY_COMMITS, NAME_A_TARGET,
 from git_repository_historian.answerer.models import (
     Answer,
     Checked,
+    Citations,
     CitationStatus,
     Claim,
     Explanation,
@@ -189,7 +190,7 @@ def test_an_answer_lists_exactly_the_cited_commits(repo: TestRepo, ask: Ask) -> 
         "Step 1",
         True,
     )
-    assert result.citations is CitationStatus.NOT_CHECKED
+    assert result.citations == Citations(CitationStatus.NOT_CHECKED)
     assert result.notes == ()
 
 
@@ -310,4 +311,4 @@ def test_an_answer_can_be_written_as_json(found: Retrieval) -> None:
     data = json.loads(json.dumps(plain(reply_to(found, GOOD))))
     assert data["commits"][0]["date"] == found.items[0].stored.commit.author.when.date().isoformat()
     assert data["reasons"][0]["text"] == "It exists because of load."
-    assert data["citations"] == "not_checked"
+    assert data["citations"]["status"] == "not_checked"

@@ -18,6 +18,7 @@ ROOTS = (
     reader.RefChanges,
     reader.PatchResult,
     reader.PatchEntry,
+    reader.ChosenCommit,
 )
 
 COUNTERPARTS: dict[type, type] = {
@@ -46,6 +47,8 @@ COUNTERPARTS: dict[type, type] = {
     reader.FilePatch: redacted.RedactedFilePatch,
     reader.PatchResult: redacted.RedactedPatchResult,
     reader.PatchEntry: redacted.RedactedPatchEntry,
+    reader.CommitText: redacted.RedactedCommitText,
+    reader.ChosenCommit: redacted.RedactedChosenCommit,
 }
 
 COPIED_TEXT = {
@@ -74,6 +77,7 @@ COPIED_TEXT = {
     (reader.PatchResult, "commit"),
     (reader.PatchResult, "parent"),
     (reader.PatchEntry, "commit"),
+    (reader.ChosenCommit, "sha"),
 }
 
 LEAVES = {reader.RepoPath, reader.Message}

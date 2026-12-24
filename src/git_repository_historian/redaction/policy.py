@@ -12,8 +12,10 @@ from typing import Final
 
 from git_repository_historian.models import (
     Certainty,
+    ChosenCommit,
     Commit,
     CommitReference,
+    CommitText,
     FileChange,
     FilePatch,
     Gap,
@@ -265,5 +267,13 @@ FIELD_DECISIONS: Final[Mapping[type, Mapping[str, FieldDecision]]] = MappingProx
             "warnings": _CONVERT,
         },
         PatchEntry: {"commit": _COPY, "result": _CONVERT, "skipped": _COPY},
+        CommitText: {"author": _CONVERT, "message": _CONVERT},
+        ChosenCommit: {
+            "sha": _COPY,
+            "reading": _COPY,
+            "text": _CONVERT,
+            "reachability": _COPY,
+            "gap": _CONVERT,
+        },
     }
 )

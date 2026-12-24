@@ -33,7 +33,11 @@ from git_repository_historian.answerer.prompt import (
     sentence_line,
     tokens,
 )
-from git_repository_historian.answerer.sentences import says_something, sentences_in
+from git_repository_historian.answerer.sentences import (
+    complete_sentences,
+    says_something,
+    sentences_in,
+)
 from git_repository_historian.answerer.settings import LARGEST_LABEL, AnswererSettings
 from git_repository_historian.models import ChangeKind, PatchLineKind
 from git_repository_historian.redaction.models import MARKER, RedactedFileChange
@@ -162,7 +166,7 @@ def _content(
     commit = item.stored.commit
     message = commit.message
     texts = sentences_in(message.text)
-    whole = texts[:-1] if message.truncation is not None else texts
+    whole = complete_sentences(texts, cut=message.truncation is not None)
     sentences = tuple(Sentence(number, text) for number, text in enumerate(whole, 1))
     patch = item.patch or KeptPatch((), 0)
     changes = tuple(_excerpts(patch))

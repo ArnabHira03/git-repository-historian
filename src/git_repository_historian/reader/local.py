@@ -10,6 +10,7 @@ from git_repository_historian.models import (
     BlameMode,
     BlameResult,
     BranchStatusResult,
+    ChosenCommit,
     CommitDetail,
     CommitPaths,
     FileContent,
@@ -28,6 +29,7 @@ from git_repository_historian.models import (
 from git_repository_historian.reader._baseline import choose_baseline
 from git_repository_historian.reader._blame import blame
 from git_repository_historian.reader._branches import branch_status, refs_containing
+from git_repository_historian.reader._chosen_commits import read_chosen_commits
 from git_repository_historian.reader._commits import CommitStream, parse_detail
 from git_repository_historian.reader._context import RepoContext, open_repository, recheck_access
 from git_repository_historian.reader._file_history import file_history
@@ -60,7 +62,7 @@ from git_repository_historian.reader._snapshot import (
 from git_repository_historian.reader.arguments import check_object_id
 from git_repository_historian.reader.coverage import with_gaps
 from git_repository_historian.reader.errors import RequestError
-from git_repository_historian.reader.git import GitRunner
+from git_repository_historian.reader.git import Deadline, GitRunner
 from git_repository_historian.reader.limits import Limits
 
 __all__ = ["CommitCount", "CommitStream", "LocalGitReader"]
@@ -171,6 +173,22 @@ class LocalGitReader:
             begin=lambda: self._begin(snapshot, "commits"),
             end=lambda: self._end(snapshot, "commits"),
         )
+
+    def chosen_commits(
+        self, snapshot: Snapshot, commits: Sequence[str], *, seconds: float
+    ) -> tuple[ChosenCommit, ...]:
+        operation = "chosen commits"
+        if isinstance(commits, (str, bytes)):
+            raise RequestError("commits must be a sequence", operation=operation)
+        if not seconds >= 0:
+            raise RequestError("seconds must be 0 or more", operation=operation)
+        wanted = [check_object_id(commit, self.object_format) for commit in commits]
+        deadline = Deadline(seconds)
+        self._begin(snapshot, operation)
+        runner = self._runner_for(snapshot).within(deadline)
+        result = read_chosen_commits(self._context, runner, snapshot, wanted)
+        self._end(snapshot, operation)
+        return result
 
     def branch_status(
         self, snapshot: Snapshot, baseline: BaselineResult | str | None = None

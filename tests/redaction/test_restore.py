@@ -66,7 +66,10 @@ def results(reader: RedactingReader, repo: TestRepo) -> Iterator[Any]:
     commits, summary = read(reader)
     yield from commits
     yield summary
-    yield from reader.patches(snapshot, [commit.sha for commit in commits])
+    shas = [commit.sha for commit in commits]
+    yield from reader.patches(snapshot, shas)
+    yield from reader.chosen_commits(snapshot, [*shas, "1" * 40], seconds=30)
+    yield from reader.chosen_commits(snapshot, shas, seconds=0)
     repo.commit_file("later", "later\n")
     yield reader.ref_changes(snapshot, reader.snapshot())
 

@@ -38,6 +38,10 @@ def sentences_in(message: str) -> tuple[str, ...]:
     return tuple(text for text in found if any(map(str.isalnum, text)))
 
 
+def complete_sentences(texts: tuple[str, ...], *, cut: bool) -> tuple[str, ...]:
+    return texts[:-1] if cut else texts
+
+
 def says_something(message: str) -> bool:
     return any(
         word.lower() not in _GENERIC

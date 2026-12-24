@@ -573,6 +573,41 @@ class PatchEntry:
             raise ValueError("PatchEntry needs either a result or a reason for skipping")
 
 
+class CommitReading(StrEnum):
+    FOUND = "found"
+    MISSING = "missing"
+    WRONG_TYPE = "wrong_type"
+    UNREADABLE = "unreadable"
+
+
+class Reachability(StrEnum):
+    REACHABLE = "reachable"
+    UNREACHABLE = "unreachable"
+    UNKNOWN = "unknown"
+
+
+@dataclass(frozen=True, slots=True)
+class CommitText:
+    author: Person
+    message: Message
+
+
+@dataclass(frozen=True, slots=True)
+class ChosenCommit:
+    sha: str
+    reading: CommitReading
+    text: CommitText | None = None
+    reachability: Reachability | None = None
+    gap: Gap | None = None
+
+    def __post_init__(self) -> None:
+        found = self.reading is CommitReading.FOUND
+        if found is not (self.text is not None) or found is not (self.reachability is not None):
+            raise ValueError("text and reachability are given exactly when the commit is found")
+        if self.gap is not None and self.reading is not CommitReading.UNREADABLE:
+            raise ValueError("only an unreadable commit has a gap")
+
+
 @dataclass(frozen=True, slots=True)
 class CandidatePath:
     path: RepoPath

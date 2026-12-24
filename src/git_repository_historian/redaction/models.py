@@ -8,6 +8,7 @@ from typing import Final
 from git_repository_historian.models import (
     ChangeBase,
     ChangeKind,
+    CommitReading,
     CommitReference,
     Completeness,
     FullReadReason,
@@ -18,6 +19,7 @@ from git_repository_historian.models import (
     ObjectType,
     PatchLineKind,
     PatchSkip,
+    Reachability,
     RefChangeKind,
     RefKind,
     RenameDetection,
@@ -387,6 +389,22 @@ class RedactedPatchEntry(LocalRecord):
     commit: str
     result: RedactedPatchResult | None
     skipped: PatchSkip | None = None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RedactedCommitText(LocalRecord):
+    author: RedactedPerson
+    message: RedactedText
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RedactedChosenCommit(LocalRecord):
+    policy_version: str
+    sha: str
+    reading: CommitReading
+    text: RedactedCommitText | None = None
+    reachability: Reachability | None = None
+    gap: RedactedGap | None = None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

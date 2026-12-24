@@ -197,6 +197,11 @@ def _join(lines: Iterable[str]) -> str:
     return "\n".join(lines)
 
 
+def subject_line(message: str) -> str:
+    lines = message.strip().splitlines()
+    return one_line(lines[0]) if lines else ""
+
+
 def one_line(text: str) -> str:
     return " ".join(_safe(text).split())
 

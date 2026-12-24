@@ -42,6 +42,23 @@ class CancelToken:
         return self._event.is_set()
 
 
+class Deadline:
+    __slots__ = ("_clock", "_end", "seconds")
+
+    def __init__(self, seconds: float, *, clock: Callable[[], float] = time.monotonic) -> None:
+        self.seconds = seconds
+        self._clock = clock
+        self._end = clock() + seconds
+
+    @property
+    def remaining(self) -> float:
+        return max(0.0, self._end - self._clock())
+
+    @property
+    def passed(self) -> bool:
+        return self.remaining <= 0
+
+
 class InputFilter(Protocol):
     def feed(self, chunk: bytes) -> bytes: ...
 
