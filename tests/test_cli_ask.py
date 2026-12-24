@@ -93,7 +93,7 @@ def test_json_holds_the_whole_answer(repo: TestRepo, built: list[str]) -> None:
     assert found["facts"] == [{"text": "The engine was added.", "commits": [built[0]]}]
     assert found["reasons"][0]["text"] == "It exists because of\nheavy load [now]."
     assert [commit["sha"] for commit in found["commits"]] == built
-    assert found["citations"] == "not_checked"
+    assert found["citations"]["status"] == "not_checked"
 
 
 def test_no_reason_found_is_stated(repo: TestRepo, built: list[str], server: FakeOllama) -> None:

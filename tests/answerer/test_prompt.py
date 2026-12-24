@@ -13,6 +13,7 @@ from git_repository_historian.answerer.prompt import (
     ReplyForm,
     build,
     room,
+    subject_line,
     tokens,
 )
 from git_repository_historian.answerer.selection import select
@@ -165,3 +166,17 @@ def test_the_reply_form_is_strict() -> None:
     ):
         with pytest.raises(ValidationError):
             ReplyForm.model_validate_json(json.dumps(bad))
+
+
+@pytest.mark.parametrize(
+    ("message", "subject"),
+    [
+        ("Add it\n\nBody", "Add it"),
+        ("\n\n  Add \t it  \r\nBody", "Add it"),
+        ("Add \x1b[31mred\x07", "Add [31mred"),
+        ("", ""),
+        (" \n\t\n", ""),
+    ],
+)
+def test_the_subject_is_the_first_line_made_safe(message: str, subject: str) -> None:
+    assert subject_line(message) == subject

@@ -7,6 +7,7 @@ from enum import StrEnum
 from typing import Any
 
 from git_repository_historian.llm.errors import Failure
+from git_repository_historian.models import Reachability
 from git_repository_historian.retriever.models import Intent, Outcome, Target
 from git_repository_historian.store.models import PathKey
 
@@ -149,6 +150,43 @@ class Explanation:
 
 class CitationStatus(StrEnum):
     NOT_CHECKED = "not_checked"
+    PARTLY_CHECKED = "partly_checked"
+    CHECKED = "checked"
+
+
+class CitationResult(StrEnum):
+    VERIFIED = "verified"
+    VERIFIED_WITH_REDACTIONS = "verified_with_redactions"
+    MISSING = "missing"
+    DIFFERENT = "different"
+    UNCHECKED = "unchecked"
+
+    @property
+    def failed(self) -> bool:
+        return self in (CitationResult.MISSING, CitationResult.DIFFERENT)
+
+
+@dataclass(frozen=True, slots=True)
+class CommitCheck:
+    commit: str
+    result: CitationResult
+    reachability: Reachability | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class QuoteCheck:
+    commit: str
+    number: int
+    result: CitationResult
+
+
+@dataclass(frozen=True, slots=True)
+class Citations:
+    status: CitationStatus = CitationStatus.NOT_CHECKED
+    commits: tuple[CommitCheck, ...] = ()
+    quotes: tuple[QuoteCheck, ...] = ()
+    removed: int = 0
+    rules_changed: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -191,7 +229,7 @@ class Answer:
     problem: ModelProblem | None = None
     removed: int = 0
     retried: bool = False
-    citations: CitationStatus = CitationStatus.NOT_CHECKED
+    citations: Citations = Citations()
 
     def __post_init__(self) -> None:
         if (self.outcome is Outcome.RETRIEVED) is not (self.message is None):
@@ -201,3 +239,9 @@ class Answer:
         cited.update(quote.commit for quote in self.reasons)
         if cited != {commit.sha for commit in self.commits if commit.cited}:
             raise ValueError("the cited commits are listed exactly")
+        failed = {item.commit for item in self.citations.commits if item.result.failed}
+        altered = {(x.commit, x.number) for x in self.citations.quotes if x.result.failed}
+        if any(commit.sha in failed for commit in self.commits) or any(
+            (quote.commit, quote.number) in altered for quote in self.reasons
+        ):
+            raise ValueError("nothing that failed the check is shown")

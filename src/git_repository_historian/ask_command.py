@@ -44,6 +44,8 @@ SECTION_TITLES: Final[Mapping[Intent, str]] = {
 }
 CITATION_TEXTS: Final[Mapping[CitationStatus, str]] = {
     CitationStatus.NOT_CHECKED: "Citations not yet checked against Git.",
+    CitationStatus.PARTLY_CHECKED: "Citations partly checked against Git.",
+    CitationStatus.CHECKED: "Citations checked against Git.",
 }
 
 
@@ -132,7 +134,7 @@ def _show(console: Console, result: Answer) -> None:
             _line(console, escape(_commit(commit, width)))
     ending = [] if result.use is None else [_use(result.use)]
     if any(commit.cited for commit in result.commits):
-        ending.append(CITATION_TEXTS[result.citations])
+        ending.append(CITATION_TEXTS[result.citations.status])
     if ending:
         console.print()
     for text in ending:
