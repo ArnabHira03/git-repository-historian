@@ -8,14 +8,14 @@ Historian reads the commit history of a repository on your computer, finds the c
 
 - Python 3.11 or newer and [uv](https://docs.astral.sh/uv/)
 - Git
-- Ollama with the `qwen3.5:4b` model, unless you use `--no-model`
+- Ollama with the `qwen3:4b` model, unless you use `--no-model`
 
 ## Try it
 
 ```
 git clone https://github.com/ArnabHira03/git-repository-historian
 cd git-repository-historian
-ollama pull qwen3.5:4b
+ollama pull qwen3:4b
 uv run git-repository-historian ask "Why was widget polling replaced?" -C ~/code/Steady
 ```
 
