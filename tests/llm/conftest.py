@@ -11,7 +11,7 @@ import pytest
 
 from git_repository_historian.llm.ollama import OllamaModel
 
-NAME = "qwen3.5:4b"
+NAME = "qwen3:4b"
 SHOW = "/api/show"
 LOAD = "/api/generate"
 RUNNING = "/api/ps"

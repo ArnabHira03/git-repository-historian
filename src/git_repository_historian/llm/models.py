@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Final, Protocol
 
-DEFAULT_MODEL: Final = "qwen3.5:4b"
+DEFAULT_MODEL: Final = "qwen3:4b"
 
 
 @dataclass(frozen=True, slots=True)

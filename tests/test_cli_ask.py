@@ -252,7 +252,7 @@ def test_the_default_model_is_local(monkeypatch: pytest.MonkeyPatch) -> None:
         client, "OllamaModel", lambda name, *, maximum_output: used.append((name, maximum_output))
     )
     ask_command.local_model(DEFAULT_MODEL, AnswererSettings())
-    assert used == [("qwen3.5:4b", 1024)]
+    assert used == [("qwen3:4b", 1024)]
 
 
 def test_help_names_the_default_model() -> None:
