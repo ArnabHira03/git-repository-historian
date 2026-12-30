@@ -91,9 +91,9 @@ def test_plain_facts_are_not_read_as_causes() -> None:
 
 
 def test_only_shown_sentences_can_be_quoted() -> None:
-    found = checked(reasons=["C1.2", "C1.3", "C1", "C3.1", "because of load", " C2.1 "])
-    assert [quote.text for quote in found.reasons] == [RAW, "Change it"]
-    assert found.removed == 4
+    found = checked(reasons=["C1.2", "C1.3", "C1", "C3.1", "because of load", " C1.2 "])
+    assert [quote.text for quote in found.reasons] == [RAW]
+    assert (found.removed, found.descriptive) == (4, 0)
 
 
 def test_repeats_are_merged_and_not_counted() -> None:
@@ -112,6 +112,19 @@ def test_no_reason_found_gives_way_to_a_quoted_reason() -> None:
     assert checked(no_reason_found=True).no_reason_found
     assert not checked(no_reason_found=True, reasons=["C1.2"]).no_reason_found
     assert checked(no_reason_found=True, reasons=["C9.1"]).no_reason_found
+
+
+def test_a_descriptive_sentence_is_not_kept_as_a_reason() -> None:
+    found = checked(reasons=["C1.1", "C1.2", "C2.1"])
+    assert [quote.text for quote in found.reasons] == [RAW]
+    assert (found.removed, found.descriptive, found.no_reason_found) == (2, 2, False)
+
+
+def test_only_descriptive_sentences_mean_no_reason_was_found() -> None:
+    found = checked(reasons=["C1.1", "C2.1"])
+    assert found == Checked(no_reason_found=True, removed=2, descriptive=2)
+    assert found.usable
+    assert not checked(reasons=["C1.1", "C9.1"]).usable
 
 
 def test_what_is_usable() -> None:

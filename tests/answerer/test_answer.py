@@ -117,6 +117,13 @@ def test_no_reason_found_alone_is_an_answer(found: Retrieval) -> None:
     assert result.content == Checked(no_reason_found=True)
 
 
+def test_only_descriptive_reasons_are_an_answer_without_a_retry(found: Retrieval) -> None:
+    model = FakeModel([{**EMPTY, "reasons": ["C1.1"]}])
+    result = run(found, model)
+    assert (result.writing, result.retried, result.removed) == (Writing.WRITTEN, False, 1)
+    assert result.content.no_reason_found and result.content.reasons == ()
+
+
 @pytest.mark.parametrize("kind", sorted(set(Failure) - {Failure.INVALID_REPLY}))
 def test_a_model_failure_is_not_retried(found: Retrieval, kind: Failure) -> None:
     early = run(found, FakeModel([], size=failure(kind)))

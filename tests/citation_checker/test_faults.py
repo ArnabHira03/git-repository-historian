@@ -14,7 +14,7 @@ from git_repository_historian import ask_command, cli
 from git_repository_historian.answerer.models import Answer
 from git_repository_historian.citation_checker.remove import REBUILD
 from git_repository_historian.llm import ollama as client
-from tests.citation_checker.conftest import OneReply, reply, with_id
+from tests.citation_checker.conftest import REASON_CHECK, OneReply, reply, with_id
 from tests.conftest import TestRepo
 from tests.test_local_patches import damage
 
@@ -75,6 +75,7 @@ def whole(repo: TestRepo, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> It
     monkeypatch.setenv("XDG_DATA_HOME", str(data))
     monkeypatch.setenv("XDG_CONFIG_HOME", str(config))
     monkeypatch.setattr(client, "OllamaModel", lambda *_, **__: OneReply(REPLY))
+    monkeypatch.setattr(REASON_CHECK, lambda _: True)
     commits = [
         repo.commit_file("engine.py", f"x = {number}\n", message)
         for number, message in enumerate(MESSAGES)

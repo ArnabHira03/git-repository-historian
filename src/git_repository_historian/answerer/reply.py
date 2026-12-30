@@ -1,46 +1,14 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
-from typing import Any, Final
+from typing import Any
 
 from pydantic import ValidationError
 
 from git_repository_historian.answerer.models import Checked, Claim, Quote, Selection
 from git_repository_historian.answerer.prompt import ReplyForm, Statement, one_line
+from git_repository_historian.answerer.reasons import CAUSE_WORDS, states_reason
 from git_repository_historian.retriever.requirements import reasons_in
-
-CAUSE_WORDS: Final = (
-    "because",
-    "so that",
-    "in order to",
-    "due to",
-    "owing to",
-    "thanks to",
-    "as a result of",
-    "in response to",
-    "caused by",
-    "therefore",
-    "the reason",
-    "intended to",
-    "meant to",
-    "designed to",
-    "aimed at",
-    "aiming to",
-    "for the purpose of",
-    "to allow",
-    "to avoid",
-    "to enable",
-    "to ensure",
-    "to fix",
-    "to help",
-    "to improve",
-    "to make",
-    "to prevent",
-    "to provide",
-    "to reduce",
-    "to simplify",
-    "to solve",
-)
 
 
 def check_reply(data: Mapping[str, Any], selection: Selection) -> Checked | None:
@@ -58,15 +26,19 @@ def check_reply(data: Mapping[str, Any], selection: Selection) -> Checked | None
     facts = [
         None if reasons_in(item.text, CAUSE_WORDS) else _claim(item, cited) for item in reply.facts
     ]
-    reasons = [quotes.get(number.strip()) for number in reply.reasons]
+    picked = [quotes.get(number.strip()) for number in reply.reasons]
+    known = [quote for quote in picked if quote is not None]
+    reasons = [quote for quote in known if states_reason(quote.text)]
     inferences = [_claim(item, cited) for item in reply.inferences]
-    kept = tuple(dict.fromkeys(quote for quote in reasons if quote is not None))
+    kept = tuple(dict.fromkeys(reasons))
+    descriptive = len(known) - len(reasons)
     return Checked(
         facts=_distinct(facts),
         reasons=kept,
         inferences=_distinct(inferences),
-        no_reason_found=reply.no_reason_found and not kept,
-        removed=sum(item is None for item in (*facts, *reasons, *inferences)),
+        no_reason_found=(reply.no_reason_found or bool(picked)) and not kept,
+        removed=sum(item is None for item in (*facts, *picked, *inferences)) + descriptive,
+        descriptive=descriptive,
     )
 
 

@@ -10,6 +10,7 @@ from dataclasses import dataclass, field, replace
 from datetime import timedelta
 from pathlib import Path
 from typing import Any, Final
+from unittest.mock import patch
 
 from git_repository_historian.answerer.answer import answer
 from git_repository_historian.answerer.models import (
@@ -25,7 +26,7 @@ from git_repository_historian.llm.models import Reply
 from git_repository_historian.redaction.models import MARKER
 from git_repository_historian.retriever.retrieve import retrieve
 from git_repository_historian.store.sync import IndexOptions
-from tests.citation_checker.conftest import with_commit, with_id
+from tests.citation_checker.conftest import REASON_CHECK, with_commit, with_id
 
 QUESTIONS: Final = (
     "Why does {} exist?",
@@ -191,7 +192,8 @@ def measure(repository: Path, work: Path, files: int) -> Tally:
         for text in QUESTIONS:
             question = text.format(path)
             retrieval = retrieve(repository, question, options=options)
-            given = answer(retrieval, CitesEverything(), AnswererSettings())
+            with patch(REASON_CHECK, return_value=True):
+                given = answer(retrieval, CitesEverything(), AnswererSettings())
             found.questions += 1
             if not given.commits:
                 found.empty += 1

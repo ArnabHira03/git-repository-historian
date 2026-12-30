@@ -3,6 +3,7 @@ from __future__ import annotations
 import time
 from dataclasses import replace
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
@@ -14,6 +15,7 @@ from git_repository_historian.models import Reachability
 from git_repository_historian.retriever.retrieve import retrieve
 from git_repository_historian.store.sync import IndexOptions
 from tests.analysers.scale_history import FOLDER, generate_history
+from tests.citation_checker.conftest import REASON_CHECK
 from tests.citation_checker.evaluation.measure import CitesEverything
 from tests.conftest import TestRepo
 from tests.test_scale import Recorder, report
@@ -34,7 +36,8 @@ def test_the_check_finishes_in_time_on_a_large_history(
         settings_folder=tmp_path / "settings",
     )
     found = retrieve(repo.path, f"How has {FOLDER} evolved over time?", options=options)
-    given = answer(found, CitesEverything(), AnswererSettings())
+    with patch(REASON_CHECK, return_value=True):
+        given = answer(found, CitesEverything(), AnswererSettings())
     assert len(given.commits) > 5 and given.reasons
     for state in ("reachable", "abandoned"):
         if state == "abandoned":

@@ -42,11 +42,15 @@ def complete_sentences(texts: tuple[str, ...], *, cut: bool) -> tuple[str, ...]:
     return texts[:-1] if cut else texts
 
 
+def is_merge(text: str) -> bool:
+    return _MERGE.match(text) is not None
+
+
 def says_something(message: str) -> bool:
     return any(
         word.lower() not in _GENERIC
         for text in sentences_in(message)
-        if not _MERGE.match(text)
+        if not is_merge(text)
         for word in _WORD.findall(text)
     )
 

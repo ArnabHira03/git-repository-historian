@@ -122,7 +122,9 @@ def _show(console: Console, result: Answer) -> None:
     )
     _block(console, "Facts", facts)
     if result.no_reason_found:
-        _block(console, "Reason", ["The evidence shown to the model gives no reason."])
+        _block(
+            console, "Reason", ["No explicit reason was found in the evidence shown to the model."]
+        )
     _block(console, "Inference", (_claim(claim, cite) for claim in result.inferences))
     for section in result.sections:
         title = SECTION_TITLES[section.intent]
