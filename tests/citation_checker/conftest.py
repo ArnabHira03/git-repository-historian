@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, fields, replace
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 
@@ -18,6 +19,8 @@ from tests.answerer.conftest import ask, store
 from tests.store.conftest import Store
 
 __all__ = ["ask", "store"]
+
+REASON_CHECK = "git_repository_historian.answerer.reply.states_reason"
 
 
 @dataclass
@@ -48,7 +51,8 @@ def reply(
 
 
 def answered(found: Retrieval, data: Mapping[str, Any] | None) -> Answer:
-    result = answer(found, None if data is None else OneReply(data), AnswererSettings())
+    with patch(REASON_CHECK, return_value=True):
+        result = answer(found, None if data is None else OneReply(data), AnswererSettings())
     if data is not None:
         assert result.removed == 0 and not result.retried
     return result

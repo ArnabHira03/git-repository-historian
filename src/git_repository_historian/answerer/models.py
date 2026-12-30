@@ -108,12 +108,13 @@ class Checked:
     inferences: tuple[Claim, ...] = ()
     no_reason_found: bool = False
     removed: int = 0
+    descriptive: int = 0
 
     @property
     def usable(self) -> bool:
         if self.facts or self.reasons or self.inferences:
             return True
-        return self.no_reason_found and not self.removed
+        return self.no_reason_found and self.removed == self.descriptive
 
 
 @dataclass(frozen=True, slots=True)

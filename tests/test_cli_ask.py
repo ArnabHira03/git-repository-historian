@@ -118,12 +118,24 @@ def test_json_holds_the_whole_answer(repo: TestRepo, built: list[str]) -> None:
     }
 
 
+def test_a_descriptive_sentence_is_not_shown_as_a_reason(
+    repo: TestRepo, built: list[str], server: FakeOllama
+) -> None:
+    server.replies[CHAT] = completion(json.dumps({**REPLY, "reasons": ["C1.1", "C2.1"]}))
+    code, output = run(repo, WHY)
+    assert code == 0, output
+    assert "Stated reason" not in output
+    assert "Reason\n- No explicit reason was found in the evidence shown to the model.\n" in output
+    assert "- Claims by the model that did not pass the checks: 2." in output
+    assert "- The engine was added. [C1]" in output
+
+
 def test_no_reason_found_is_stated(repo: TestRepo, built: list[str], server: FakeOllama) -> None:
     reply = {"facts": [], "reasons": [], "inferences": [], "no_reason_found": True}
     server.replies[CHAT] = completion(json.dumps(reply))
     code, output = run(repo, WHY)
     assert code == 0, output
-    assert "Reason\n- The evidence shown to the model gives no reason.\n" in output
+    assert "Reason\n- No explicit reason was found in the evidence shown to the model.\n" in output
     assert "Commits\nC1" in output
     assert output.splitlines()[-1] == f"{MATCH_TWO} {NO_SUPPORT}"
 
